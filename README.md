@@ -97,7 +97,7 @@ Open [http://localhost:3002](http://localhost:3002) and start building workflows
 | `yarn build:workbench-thin` | Build only the thin workbench |
 | `yarn lint` | Lint all workspaces |
 | `yarn format` | Format all TypeScript/Markdown files |
-| `yarn generate:api` | Regenerate the typescript-axios API clients in `workflow-editor-extension/src/generated/` from the OpenAPI specs in a sibling `continuum-platform-core` checkout (needs `openapi-generator`, e.g. `brew install openapi-generator`; set `CONTINUUM_API_SPEC_DIR` for another location) |
+| `yarn generate:api` | Regenerate the typescript-axios API clients in `workflow-editor-extension/src/generated/` from the OpenAPI specs in a sibling `continuum-platform-core` checkout (uses the `@openapitools/openapi-generator-cli` devDependency, pinned to generator 7.27.0 in `openapitools.json`; needs Java 11+; set `CONTINUUM_API_SPEC_DIR` for another location) |
 
 ---
 

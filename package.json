@@ -9,7 +9,7 @@
     "rebuild": "turbo build --no-cache --force",
     "dev": "turbo dev",
     "lint": "turbo lint",
-    "test": "yarn workspace @continuum/workflow-editor-extension test && yarn workspace @continuum/workflow-builder-extension test",
+    "test": "yarn workspace @continuum/core build && yarn workspace @continuum/workflow-editor-extension test && yarn workspace @continuum/workflow-builder-extension test",
     "generate:api": "bash scripts/generate-api-clients.sh",
     "clean": "turbo clean",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
@@ -20,9 +20,10 @@
     "build:workbench-thin": "turbo build --no-cache --filter=@continuum/workbench-thin"
   },
   "devDependencies": {
+    "@fortawesome/react-fontawesome": "^0.2.0",
+    "@openapitools/openapi-generator-cli": "^2.44.0",
     "prettier": "^3.1.1",
-    "turbo": "^1.13.3",
-    "@fortawesome/react-fontawesome": "^0.2.0"
+    "turbo": "^1.13.3"
   },
   "engines": {
     "node": ">=20"

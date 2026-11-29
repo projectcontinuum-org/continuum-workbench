@@ -5,16 +5,22 @@
 #   scripts/generate-api-clients.sh [spec-dir]
 #
 # spec-dir defaults to ../continuum-platform-core/docs/api (a sibling checkout) or $CONTINUUM_API_SPEC_DIR.
-# The generator is `openapi-generator` (brew install openapi-generator; written against 7.27.0) or whatever
-# $OPENAPI_GENERATOR names. It runs locally and needs no network access.
+# The generator is the @openapitools/openapi-generator-cli devDependency (installed by `yarn install`), pinned to
+# generator 7.27.0 in openapitools.json. It needs Java 11+ on the PATH; the first run downloads the generator jar from
+# Maven Central. Set $OPENAPI_GENERATOR to use another executable instead.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 spec_dir="${1:-${CONTINUUM_API_SPEC_DIR:-$root/../continuum-platform-core/docs/api}}"
-generator="${OPENAPI_GENERATOR:-openapi-generator}"
+generator="${OPENAPI_GENERATOR:-$root/node_modules/.bin/openapi-generator-cli}"
 target="$root/workflow-editor-extension/src/generated"
 
-command -v "$generator" >/dev/null || { echo "openapi-generator not found (set OPENAPI_GENERATOR)" >&2; exit 1; }
+[ -x "$generator" ] || command -v "$generator" >/dev/null || { echo "openapi-generator-cli not found: run 'yarn install' (or set OPENAPI_GENERATOR)" >&2; exit 1; }
+command -v java >/dev/null || { echo "java not found: openapi-generator-cli needs Java 11 or newer" >&2; exit 1; }
+
+spec_dir="$(cd "$spec_dir" 2>/dev/null && pwd)" || { echo "spec directory not found: $spec_dir" >&2; exit 1; }
+# openapitools.json (the pinned generator version) is read from the working directory.
+cd "$root"
 
 generate() {
     local name="$1" spec="$spec_dir/$2"
