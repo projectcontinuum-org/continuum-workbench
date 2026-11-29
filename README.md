@@ -24,6 +24,7 @@ This is the **frontend** for [Project Continuum](https://github.com/projectconti
 A Turborepo monorepo containing the browser-based workflow editor and IDE for Project Continuum:
 
 - **Drag-and-drop workflow canvas** powered by React Flow — connect nodes visually to build DAGs
+- **Loop containers** — group and repeat workflow nodes in dashed purple boxes with compact collapsed and expanded views, edit CEL conditions visually or as text, resize containers live while dragging, preserve member drop positions when moving nodes out (including nested loops), choose member behavior on deletion, and inspect iteration progress and carried values during runs
 - **Full IDE experience** built on Eclipse Theia — file explorer, editors, terminals, extensions
 - **Real-time execution monitoring** — watch workflows execute step-by-step via MQTT over WebSockets
 - **Dynamic node configuration** — configure any node's properties through auto-generated forms (JSONForms)
@@ -96,7 +97,7 @@ Open [http://localhost:3002](http://localhost:3002) and start building workflows
 | `yarn build:workbench-thin` | Build only the thin workbench |
 | `yarn lint` | Lint all workspaces |
 | `yarn format` | Format all TypeScript/Markdown files |
-| `yarn generate:api` | Regenerate the typescript-axios API clients in `workflow-editor-extension/src/generated/` from the OpenAPI specs in a sibling `continuum-platform-core` checkout (needs `openapi-generator`, e.g. `brew install openapi-generator`; set `CONTINUUM_API_SPEC_DIR` for another location) |
+| `yarn generate:api` | Regenerate the typescript-axios API clients in `workflow-editor-extension/src/generated/` from the OpenAPI specs in a sibling `continuum-platform-core` checkout (uses the `@openapitools/openapi-generator-cli` devDependency, pinned to generator 7.27.0 in `openapitools.json`; needs Java 11+; set `CONTINUUM_API_SPEC_DIR` for another location) |
 
 ---
 
