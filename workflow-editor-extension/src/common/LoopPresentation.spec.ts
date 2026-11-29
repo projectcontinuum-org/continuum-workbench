@@ -12,6 +12,7 @@ import {
     loopMemberCountLabel,
     loopNestingPresentation,
     loopNodeProgressMessage,
+    loopTintColor,
     loopRunStatusMessage,
     loopVariableChipText,
 } from './LoopPresentation';
@@ -72,8 +73,32 @@ describe('loopNestingPresentation', () => {
 
     it('caps deeper nesting styling and normalizes invalid depths', () => {
         assert.deepEqual(loopNestingPresentation(3), loopNestingPresentation(30));
+        assert.equal(loopNestingPresentation(30).level, 3);
         assert.equal(loopNestingPresentation(-1).level, 0);
         assert.equal(loopNestingPresentation(Number.NaN).level, 0);
+    });
+});
+
+describe('loopTintColor', () => {
+    const accents = ['#705697', '#705697', '#59a4f9', '#89d185'];
+
+    it('gives each of the first levels its own colour when the theme repeats one', () => {
+        const tints = [0, 1, 2].map(level => loopTintColor(accents, level));
+        assert.deepEqual(tints, ['#705697', '#59a4f9', '#89d185']);
+    });
+
+    it('treats the same colour written differently as one colour', () => {
+        assert.equal(loopTintColor(['#FFF', '#ffffff', 'rgb(0, 0, 0)'], 1), 'rgb(0, 0, 0)');
+    });
+
+    it('wraps around past the last distinct colour and normalises invalid levels', () => {
+        assert.equal(loopTintColor(accents, 3), '#705697');
+        assert.equal(loopTintColor(accents, -2), '#705697');
+        assert.equal(loopTintColor(accents, Number.NaN), '#705697');
+    });
+
+    it('keeps unparsable candidates as they are', () => {
+        assert.equal(loopTintColor(['var(--a)', 'var(--b)'], 1), 'var(--b)');
     });
 });
 

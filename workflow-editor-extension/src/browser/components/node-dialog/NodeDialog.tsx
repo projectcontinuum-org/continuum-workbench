@@ -133,7 +133,7 @@ const StyledDialog = styled(Dialog, {
     // Paper-based component (e.g. workflowCredentials' Accordion items, which
     // are MuiPaper-root too), forcing them to the dialog's own width/height.
     '& .MuiDialog-paper': {
-      backgroundColor: theme.palette.background.paper || theme.palette.background.default || '#1e1e1e',
+      backgroundColor: theme.palette.background.paper,
       backgroundImage: 'none',
       opacity: 1,
       width: customWidth ? `${customWidth}px` : 'auto',
@@ -145,14 +145,14 @@ const StyledDialog = styled(Dialog, {
     },
     '& .MuiDialogContent-root': {
       padding: theme.spacing(2),
-      backgroundColor: theme.palette.background.paper || theme.palette.background.default || '#1e1e1e',
+      backgroundColor: theme.palette.background.paper,
     },
     '& .MuiDialogActions-root': {
       padding: theme.spacing(1),
-      backgroundColor: theme.palette.background.paper || theme.palette.background.default || '#1e1e1e',
+      backgroundColor: theme.palette.background.paper,
     },
     '& .MuiDialogTitle-root': {
-      backgroundColor: theme.palette.background.paper || theme.palette.background.default || '#1e1e1e',
+      backgroundColor: theme.palette.background.paper,
     },
 }));
 

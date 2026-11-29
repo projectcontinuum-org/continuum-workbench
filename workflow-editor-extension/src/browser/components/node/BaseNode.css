@@ -12,16 +12,16 @@
   border-color: var(--mui-palette-secondary-main);
   border-width: 2px;
   border-style: solid;
-  background-color: color-mix(in srgb, var(--mui-palette-background-default, #1e1e1e) 50%, transparent);
+  background-color: color-mix(in srgb, var(--mui-palette-background-default) 50%, transparent);
   backdrop-filter: blur(8px);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   /* box-shadow: var(--node-box-shadow); */
 }
 
 .react-flow__node.selected {
-  border-color: var(--mui-palette-primary-main, #90caf9);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mui-palette-primary-main, #90caf9) 40%, transparent),
-              0 0 20px color-mix(in srgb, var(--mui-palette-primary-main, #90caf9) 30%, transparent);
+  border-color: var(--mui-palette-primary-main);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mui-palette-primary-main) 40%, transparent),
+              0 0 20px color-mix(in srgb, var(--mui-palette-primary-main) 30%, transparent);
 }
 
 .react-flow__node .body {
@@ -69,10 +69,10 @@
   align-items: center;
   gap: 3px;
   padding: 1px 6px 1px 4px;
-  border: 1px solid color-mix(in srgb, var(--mui-palette-secondary-main, var(--theia-focusBorder)) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mui-palette-secondary-main) 55%, transparent);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--mui-palette-secondary-main, var(--theia-focusBorder)) 18%, transparent);
-  color: var(--mui-palette-secondary-main, var(--theia-focusBorder));
+  background: color-mix(in srgb, var(--mui-palette-secondary-main) 18%, transparent);
+  color: var(--mui-palette-secondary-readable, var(--mui-palette-secondary-main));
   pointer-events: auto;
 }
 
@@ -89,41 +89,12 @@
 }
 
 
-/* Nesting level background colors: distinct, visually clear colors for each nesting depth */
-/* Apply to .node-body which is the actual container element */
-
-/* Depth 0: Soft secondary blue */
-.node-body.loop-member-depth-0 {
+/* Nesting level background: the tint is chosen per depth in code (--loop-member-tint, from the theme's accent colours,
+   skipping repeated colours) so two depths never look alike. Applies to .node-body, the actual container element. */
+.node-body.loop-member {
   background-color: color-mix(
     in srgb,
-    var(--mui-palette-secondary-main) 10%,
-    transparent
-  ) !important;
-}
-
-/* Depth 1: Soft primary blue (different from depth 0) */
-.node-body.loop-member-depth-1 {
-  background-color: color-mix(
-    in srgb,
-    var(--mui-palette-primary-main) 10%,
-    transparent
-  ) !important;
-}
-
-/* Depth 2: Soft info cyan (more distinct) */
-.node-body.loop-member-depth-2 {
-  background-color: color-mix(
-    in srgb,
-    var(--mui-palette-info-main) 10%,
-    transparent
-  ) !important;
-}
-
-/* Depth 3: Soft success green (most distinct) */
-.node-body.loop-member-depth-3 {
-  background-color: color-mix(
-    in srgb,
-    var(--mui-palette-success-main) 10%,
+    var(--loop-member-tint) 10%,
     transparent
   ) !important;
 }
@@ -137,7 +108,6 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  /* background-color: #e94a05; */
 }
 
 .source-port-group {
@@ -149,7 +119,6 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  /* background-color: #b4ea2b; */
 }
 
 .react-flow__handle {
@@ -182,7 +151,7 @@
 
 .react-flow__node .subline {
   font-size: 11px;
-  color: var(--mui-palette-text-secondary, #777);
+  color: var(--mui-palette-text-secondary);
   margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
@@ -224,12 +193,12 @@
   right: 2px;
   z-index: 10;
   padding: 3px;
-  color: var(--mui-palette-text-secondary, var(--theia-ui-font-color2));
+  color: var(--mui-palette-text-secondary);
   opacity: 0.7;
 }
 
 .node-settings-button.MuiIconButton-root:hover {
   opacity: 1;
-  color: var(--mui-palette-secondary-main, var(--theia-focusBorder));
-  background: color-mix(in srgb, var(--mui-palette-secondary-main, var(--theia-focusBorder)) 14%, transparent);
+  color: var(--mui-palette-secondary-readable, var(--mui-palette-secondary-main));
+  background: color-mix(in srgb, var(--mui-palette-secondary-main) 14%, transparent);
 }

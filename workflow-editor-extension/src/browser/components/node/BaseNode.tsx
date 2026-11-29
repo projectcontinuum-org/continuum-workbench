@@ -16,6 +16,7 @@ import { useMUIThemeStore } from "../../store/MUIThemeStore";
 import { mirage } from 'ldrs'
 import DynamicIcon from "../utils/DynamicIcon";
 import { useLoopMembership } from "../../hooks/useLoopMembership";
+import { useLoopTint } from "./useLoopTint";
 
 mirage.register()
 
@@ -58,6 +59,7 @@ export interface BaseNodeProps extends NodeProps<IBaseNodeData> {
 export default function BaseNode(props: BaseNodeProps) {
     const [theme] = useMUIThemeStore((state)=>([state.theme]))
     const loopMembership = useLoopMembership(props.id);
+    const memberTint = useLoopTint(loopMembership?.nestingDepth ?? 0);
 
     return (
       <Grid
@@ -65,11 +67,11 @@ export default function BaseNode(props: BaseNodeProps) {
         direction="row"
         justifyContent="space-between"
         alignItems="center"
+        style={loopMembership ? { ['--loop-member-tint' as string]: memberTint } : undefined}
         className={[
           "node-body",
           nodeStatusClass(props.data.status),
           loopMembership ? "loop-member" : null,
-          loopMembership ? `loop-member-depth-${loopMembership.nestingDepth}` : null,
         ].filter(Boolean).join(" ")}
         position="relative"
       >
@@ -176,7 +178,7 @@ export default function BaseNode(props: BaseNodeProps) {
               )}
               {(props.data.status == NodeStatus.PRE_PROCESSING || props.data.status == NodeStatus.POST_PROCESSING) && (
                 <Box className="progress">
-                  <l-mirage color={theme.palette.primary.main} />
+                  <l-mirage color={theme.palette.primary.readable ?? theme.palette.primary.main} />
                 </Box>
               )}
 

@@ -151,7 +151,7 @@ export function QueryConditionRenderer(props: ControlProps) {
                 onClose={() => setReplaceDialogOpen(false)}
                 PaperProps={{
                     sx: (theme: Theme) => ({
-                        backgroundColor: theme.palette.background.paper || theme.palette.background.default || '#1e1e1e',
+                        backgroundColor: theme.palette.background.paper,
                         backgroundImage: 'none',
                         opacity: 1,
                     }),

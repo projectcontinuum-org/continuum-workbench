@@ -30,8 +30,10 @@ import {
 } from '../../../common/LoopPresentation';
 import { fitsBuilder, parseCondition, DEFAULT_LOOP_CONDITION } from '../../../common/LoopConditionQuery';
 import { collapsedLoopHandleId } from '../../../common/LoopTopology';
+import { LOOP_FILL_ALPHA } from '../../../common/LoopTint';
 import '@reactflow/node-resizer/dist/style.css';
 import './LoopNode.css';
+import { useLoopTint } from './useLoopTint';
 
 const CONDITION_MAX_LENGTH = 36;
 
@@ -87,6 +89,7 @@ function LoopNode({
         && !parsed;
     const borderColor = status === NodeStatus.CONFIGURED ? 'secondary.main' : statusPresentation.color;
     const nestingPresentation = loopNestingPresentation(nestingDepth);
+    const tint = useLoopTint(nestingPresentation.level);
     const updateNodeInternals = useUpdateNodeInternals();
     const handleResize = React.useCallback((_event: unknown, size: { width: number; height: number }) => {
         onResizeLoop?.(id, size.width, size.height);
@@ -157,10 +160,7 @@ function LoopNode({
                     ? alpha(theme.palette.secondary.main, nestingPresentation.borderOpacity)
                     : borderColor,
                 borderRadius: 2,
-                backgroundColor: (theme) => alpha(
-                    [theme.palette.secondary.main, theme.palette.primary.main, theme.palette.info.main, theme.palette.success.main][nestingPresentation.level],
-                    0.16,
-                ),
+                backgroundColor: alpha(tint, LOOP_FILL_ALPHA),
                 position: 'relative',
             }}
         >

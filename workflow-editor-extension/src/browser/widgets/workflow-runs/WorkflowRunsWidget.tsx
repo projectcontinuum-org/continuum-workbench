@@ -14,6 +14,7 @@ import {
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { ThemeProvider, experimental_extendTheme, Experimental_CssVarsProvider as CssVarsProvider } from '@mui/material';
 import { useMUIThemeStore } from '../../store/MUIThemeStore';
+import { toCssVarsThemeOptions } from '../../theme/CssVarsThemeOptions';
 import { rsqlComparison } from '../../../common/SafeEncoding';
 
 type TimePreset = '1h' | '24h' | '7d' | '30d' | 'custom';
@@ -85,7 +86,7 @@ function WorkflowRunsToolbarContent({
     toolbarRef: ToolbarRef;
 }) {
     const [theme] = useMUIThemeStore((state) => [state.theme]);
-    const cssTheme = experimental_extendTheme(theme);
+    const cssTheme = experimental_extendTheme(toCssVarsThemeOptions(theme));
 
     const [state, setState] = React.useState<ToolbarState>(() => {
         const { from, to } = getPresetDates('24h');

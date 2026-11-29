@@ -148,7 +148,7 @@ export default function WorkflowViewer({ workflowSnapshot, executionStatus, node
                     executionStatus == "RUNNING" ? <CircularProgress size={20} color="info"/> :
                     executionStatus == "FINISHED" ? <ChecklistRtlSharpIcon fontSize='small' color="success"/> :
                     executionStatus == "FAILED" ? <ClearSharpIcon fontSize='small' color="error"/> :
-                    executionStatus == "UPLOADING_RESULTS" ? <l-hourglass color={theme.palette.primary.main}/> :
+                    executionStatus == "UPLOADING_RESULTS" ? <l-hourglass color={theme.palette.primary.readable ?? theme.palette.primary.main}/> :
                     executionStatus == "CANCELLING" || executionStatus == "TERMINATING" ? <CircularProgress size={20} color="warning"/> :
                     executionStatus == "CANCELLED" ? <CancelIcon fontSize='small' color="disabled"/> :
                     executionStatus == "TERMINATED" ? <PowerSettingsNewIcon fontSize='small' color="disabled"/> :

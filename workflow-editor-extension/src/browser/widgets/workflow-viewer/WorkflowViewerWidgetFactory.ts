@@ -2,7 +2,6 @@ import { MaybePromise, MessageService, URI } from "@theia/core";
 import { RemoteFileSystemProvider } from "@theia/filesystem/lib/common/remote-file-system-provider"
 import { LabelProvider, Widget, WidgetFactory } from "@theia/core/lib/browser";
 import { inject, injectable } from "@theia/core/shared/inversify";
-import { ColorRegistry } from "@theia/core/lib/browser/color-registry";
 import { FileDialogService } from "@theia/filesystem/lib/browser";
 import ContinuumNodeDialog from "../../dialog/node-dialog/ContinuumNodeDialog";
 import WorkflowViewerWidget, { WorkflowViewerWidgetOptions } from "./WorkflowViewerWidget";
@@ -27,8 +26,6 @@ export default class WorkflowViewerWidgetFactory implements WidgetFactory {
         protected readonly labelProvider: LabelProvider,
         @inject(RemoteFileSystemProvider)
         protected readonly remoteFileSystemProvider: RemoteFileSystemProvider,
-        @inject(ColorRegistry)
-        protected readonly colorRegistry: ColorRegistry,
         @inject(FileDialogService)
         protected readonly fileDialogService: FileDialogService,
         @inject(MessageService)
@@ -65,7 +62,7 @@ export default class WorkflowViewerWidgetFactory implements WidgetFactory {
     }
 
     contructEditor(options: WorkflowViewerWidgetOptions): WorkflowViewerWidget {
-        const editor = new WorkflowViewerWidget(options, this.colorRegistry, this.messageService);
+        const editor = new WorkflowViewerWidget(options, this.messageService);
         editor.initLabel();
         return editor;
     }

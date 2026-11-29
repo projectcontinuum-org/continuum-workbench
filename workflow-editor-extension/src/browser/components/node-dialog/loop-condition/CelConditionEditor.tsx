@@ -25,7 +25,8 @@ export function CelConditionEditor({ value, onChange, validationIssues, ariaLabe
             </Typography>
             <Box
                 sx={{
-                    border: validationIssues.length > 0 ? `1px solid ${'#c62828'}` : `1px solid`,
+                    border: '1px solid',
+                    borderColor: validationIssues.length > 0 ? 'error.main' : undefined,
                     borderRadius: '4px',
                     overflow: 'hidden',
                 }}

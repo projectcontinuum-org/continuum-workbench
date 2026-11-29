@@ -3,7 +3,9 @@ import { ThemeService } from "@theia/core/lib/browser/theming"
 import { inject, injectable } from "@theia/core/shared/inversify";
 import { MonacoThemingService } from "@theia/monaco/lib/browser/monaco-theming-service";
 import { useMUIThemeStore } from "../store/MUIThemeStore";
-import { createTheme } from "@mui/material";
+import { mapTheiaPalette, muiModeForThemeType, type ThemeColorLookup } from "../../common/TheiaPaletteMapping";
+import { continuumComponentOverrides } from "./ContinuumComponentOverrides";
+import { createMuiTheme } from "./MuiThemeFactory";
 import { ThemeType } from "@theia/core/lib/common/theme";
 import { ContinuumDarkTheme } from "./ContinuumDarkTheme";
 import { ContinuumLightTheme } from "./ContinuumLightTheme";
@@ -11,6 +13,8 @@ import * as monaco from '@theia/monaco-editor-core';
 
 @injectable()
 export default class ContinuumThemeService {
+
+    private updateScheduled = false;
 
     constructor(
         @inject(ThemeService)
@@ -29,7 +33,23 @@ export default class ContinuumThemeService {
         useMUIThemeStore.setState({ monaco: monaco });
 
         this.updateMUITheme(this.themeService);
-        this.themeService.onDidColorThemeChange(()=>{
+        this.themeService.onDidColorThemeChange(() => this.scheduleMUIThemeUpdate());
+        this.colorRegistry.onDidChange(() => this.scheduleMUIThemeUpdate());
+    }
+
+    /**
+     * Rebuilds the MUI theme from the colours of the active Theia theme. Theia announces a theme change before every
+     * listener (including the one that switches the Monaco theme the colour registry reads) has run, so the rebuild is
+     * deferred to a microtask: by then the registry holds the new theme's colours. Several triggers in one change
+     * coalesce into one store write.
+     */
+    scheduleMUIThemeUpdate() {
+        if (this.updateScheduled) {
+            return;
+        }
+        this.updateScheduled = true;
+        queueMicrotask(() => {
+            this.updateScheduled = false;
             this.updateMUITheme(this.themeService);
         });
     }
@@ -38,33 +58,13 @@ export default class ContinuumThemeService {
         const currentTheme = themeService.getCurrentTheme();
         const themeType = currentTheme.type;
         const monacoThemeName = currentTheme.editorTheme || this.toMonacoThemeName(themeType);
+        const lookup: ThemeColorLookup = tokenId => this.colorRegistry.getCurrentColor(tokenId);
+        const palette = mapTheiaPalette(lookup, muiModeForThemeType(themeType));
 
-        useMUIThemeStore.setState((state)=>({
-            theme: createTheme({
-                ...state.theme,
-                palette: {
-                    mode: this.toMUIMode(themeType),
-                    background: {
-                        default: this.colorRegistry.getCurrentColor("panel.background"),
-                        paper: this.colorRegistry.getCurrentColor("panel.background")
-                    }
-                }
-            }),
+        useMUIThemeStore.setState({
+            theme: createMuiTheme(palette, { components: continuumComponentOverrides }),
             monacoTheme: monacoThemeName
-        }));
-    }
-
-    toMUIMode(themeType: ThemeType): "light" | "dark" {
-        switch(themeType) {
-            case "dark":
-                return "dark";
-            case "light":
-                return "light";
-            case "hc":
-                return "dark";
-            case "hcLight":
-                return "light";
-        }
+        });
     }
 
     toMonacoThemeName(themeType: ThemeType): string {
