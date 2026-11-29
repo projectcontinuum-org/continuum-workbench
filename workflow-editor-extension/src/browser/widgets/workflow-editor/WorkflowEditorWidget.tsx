@@ -16,8 +16,8 @@ import { Node, Edge, ReactFlowInstance, ReactFlowProvider, useReactFlow } from '
 import { DraggableEvent } from 'react-draggable';
 import { CssBaseline } from '@mui/material';
 import {Experimental_CssVarsProvider as CssVarsProvider, experimental_extendTheme} from "@mui/material"
-import { ColorRegistry } from '@theia/core/lib/browser/color-registry';
 import { useMUIThemeStore } from '../../store/MUIThemeStore';
+import { toCssVarsThemeOptions } from '../../theme/CssVarsThemeOptions';
 import WorkflowDocument from './WorkflowDocument';
 import { FileDialogService } from '@theia/filesystem/lib/browser';
 import ContinuumNodeDialog from '../../dialog/node-dialog/ContinuumNodeDialog';
@@ -80,7 +80,6 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
     constructor(
         private readonly options: Required<Omit<WorkflowEditorWidgetOptions, 'pendingAction'>> & { pendingAction?: WorkflowEditorWidgetOptions['pendingAction'] } & Widget.IOptions,
         protected readonly remoteFileSystemProvider: RemoteFileSystemProvider,
-        protected readonly colorRegistry: ColorRegistry,
         protected readonly fileDialogService: FileDialogService,
         protected readonly messageService: MessageService,
         protected readonly continuumNodeDialog: ContinuumNodeDialog,
@@ -633,7 +632,6 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
                     onTopologyError={this.handleTopologyError}
                     onConfirmLoopDelete={this.handleLoopDeleteChoice}
                     setReactflow={(rFlow)=>{this.reactFlow = rFlow}}
-                    colorRegistry={this.colorRegistry}
                     workflowEditorRef={this.workflowEditorRef}/>
             </ReactFlowProvider>
         );
@@ -644,7 +642,6 @@ interface WorkflowEditorWidgetHOCProps {
     workflow?: IWorkflow;
     editorKey: number;
     setReactflow: (reactflow: ReactFlowInstance)=>void;
-    colorRegistry: ColorRegistry;
     onChange: (workflow: IWorkflow)=>void;
     onContextMenu: (event: React.MouseEvent, selectedNodeId?: string)=>void;
     onHistoryChange: ()=>void;
@@ -659,7 +656,6 @@ function WorkflowEditorWidgetHOC({
         workflow,
         editorKey,
         setReactflow,
-        colorRegistry,
         onChange,
         onContextMenu,
         onHistoryChange,
@@ -672,12 +668,10 @@ function WorkflowEditorWidgetHOC({
 ) {
     const [theme] = useMUIThemeStore((state)=>([state.theme]))
     const reactFlow = useReactFlow();
-    const cssTheme = experimental_extendTheme(theme);
+    const cssTheme = experimental_extendTheme(toCssVarsThemeOptions(theme));
 
     useEffect(() => {
         setReactflow(reactFlow);
-        theme.palette.background.default = colorRegistry.getCurrentColor("editor.background")!!;
-        return () => {};
     }, [reactFlow]);
 
     return(

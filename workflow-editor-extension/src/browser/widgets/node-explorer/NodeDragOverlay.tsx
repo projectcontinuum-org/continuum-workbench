@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Box } from '@mui/material';
 import { ThemeProvider, experimental_extendTheme, Experimental_CssVarsProvider as CssVarsProvider } from '@mui/material';
 import { useMUIThemeStore } from '../../store/MUIThemeStore';
+import { toCssVarsThemeOptions } from '../../theme/CssVarsThemeOptions';
 import { useNodeDragStore } from '../../store/NodeDragStore';
 import DummyNode from '../../components/node/DummyNode';
 
@@ -11,7 +12,7 @@ import DummyNode from '../../components/node/DummyNode';
  */
 export default function NodeDragOverlay() {
     const [theme] = useMUIThemeStore((state) => [state.theme]);
-    const cssTheme = experimental_extendTheme(theme);
+    const cssTheme = experimental_extendTheme(toCssVarsThemeOptions(theme));
     const isDragging = useNodeDragStore((state) => state.isDragging);
     const draggedNodeData = useNodeDragStore((state) => state.draggedNodeData);
     const position = useNodeDragStore((state) => state.position);

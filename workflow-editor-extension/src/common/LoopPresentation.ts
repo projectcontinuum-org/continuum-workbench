@@ -4,6 +4,9 @@
  */
 
 import { fitsBuilder, formatCondition, parseCondition } from './LoopConditionQuery';
+import { MAX_LOOP_NESTING_LEVEL } from './LoopTint';
+
+export { loopTintColor } from './LoopTint';
 
 export const LOOP_COLLAPSED_HEIGHT = 112;
 export const LOOP_COLLAPSED_WIDTH = 300;
@@ -29,7 +32,7 @@ const LOOP_NESTING_STYLES: LoopNestingPresentation[] = [
 
 /** Increase nested Loop contrast gradually while keeping the node contents visually prominent. */
 export function loopNestingPresentation(depth: number): LoopNestingPresentation {
-    const level = Number.isFinite(depth) ? Math.min(3, Math.max(0, Math.floor(depth))) : 0;
+    const level = Number.isFinite(depth) ? Math.min(MAX_LOOP_NESTING_LEVEL, Math.max(0, Math.floor(depth))) : 0;
     return LOOP_NESTING_STYLES[level];
 }
 

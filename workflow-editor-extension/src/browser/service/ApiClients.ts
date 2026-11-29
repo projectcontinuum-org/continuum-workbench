@@ -26,6 +26,15 @@ export const nodeExplorerApi = new NodeExplorerApi(undefined, API_SERVER_BASE, h
 export const nodeOutputsApi = new NodeOutputsApi(undefined, API_SERVER_BASE, http);
 export const credentialsApi = new CredentialsApi(undefined, CREDENTIALS_MANAGER_BASE, http);
 
+/**
+ * Request options for the bodyless (204) operations. The generated client sends `Accept: application/problem+json` for
+ * them, because the only bodies their specs declare are the problem-detail errors. The api-server controllers produce
+ * `application/json` only, so Spring answers that header with `406 Not Acceptable` before the handler runs. Passing
+ * these options as the generated method's last argument overrides the header (the generated code merges
+ * `options.headers` after its own); the server still answers errors as problem details.
+ */
+export const NO_CONTENT_REQUEST_OPTIONS = { headers: { Accept: 'application/json' } } as const;
+
 /** Wraps what a generated client call resolved to as an {@link HttpReply}. `data` is a model only when `ok`. */
 export async function reply<T>(call: Promise<{ status: number; statusText: string; data: T }>): Promise<HttpReply<T>> {
     return toHttpReply<T>(await call);

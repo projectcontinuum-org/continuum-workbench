@@ -33,7 +33,7 @@ const StyledDialog = styled(Dialog, {
     shouldForwardProp: (prop) => prop !== 'customWidth' && prop !== 'customHeight',
 })<StyledDialogProps>(({ theme, customWidth, customHeight }) => ({
     '& .MuiPaper-root': {
-      backgroundColor: theme.palette.background.paper || theme.palette.background.default || '#1e1e1e',
+      backgroundColor: theme.palette.background.paper,
       backgroundImage: 'none',
       opacity: 1,
       width: customWidth ? `${customWidth}px` : 'auto',
@@ -45,14 +45,14 @@ const StyledDialog = styled(Dialog, {
     },
     '& .MuiDialogContent-root': {
       padding: theme.spacing(2),
-      backgroundColor: theme.palette.background.paper || theme.palette.background.default || '#1e1e1e',
+      backgroundColor: theme.palette.background.paper,
     },
     '& .MuiDialogActions-root': {
       padding: theme.spacing(1),
-      backgroundColor: theme.palette.background.paper || theme.palette.background.default || '#1e1e1e',
+      backgroundColor: theme.palette.background.paper,
     },
     '& .MuiDialogTitle-root': {
-      backgroundColor: theme.palette.background.paper || theme.palette.background.default || '#1e1e1e',
+      backgroundColor: theme.palette.background.paper,
     },
 }));
 

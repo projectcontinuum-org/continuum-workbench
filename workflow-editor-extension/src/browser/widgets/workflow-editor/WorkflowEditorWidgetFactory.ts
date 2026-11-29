@@ -3,7 +3,6 @@ import { RemoteFileSystemProvider } from "@theia/filesystem/lib/common/remote-fi
 import WorkflowEditorWidget, { WorkflowEditorWidgetOptions } from "./WorkflowEditorWidget";
 import { LabelProvider, OpenerService, Widget, WidgetFactory } from "@theia/core/lib/browser";
 import { inject, injectable } from "@theia/core/shared/inversify";
-import { ColorRegistry } from "@theia/core/lib/browser/color-registry";
 import { FileDialogService } from "@theia/filesystem/lib/browser";
 import ContinuumNodeDialog from "../../dialog/node-dialog/ContinuumNodeDialog";
 import { ContextMenuRenderer } from "@theia/core/lib/browser/context-menu-renderer";
@@ -30,8 +29,6 @@ export default class WorkflowEditorWidgetFactory implements WidgetFactory {
         protected readonly labelProvider: LabelProvider,
         @inject(RemoteFileSystemProvider)
         protected readonly remoteFileSystemProvider: RemoteFileSystemProvider,
-        @inject(ColorRegistry)
-        protected readonly colorRegistry: ColorRegistry,
         @inject(FileDialogService)
         protected readonly fileDialogService: FileDialogService,
         @inject(MessageService)
@@ -78,7 +75,6 @@ export default class WorkflowEditorWidgetFactory implements WidgetFactory {
     contructEditor(options: WorkflowEditorWidgetOptions): WorkflowEditorWidget {
         const editor = new WorkflowEditorWidget(options,
             this.remoteFileSystemProvider,
-            this.colorRegistry,
             this.fileDialogService,
             this.messageService,
             this.continuumNodeDialog,

@@ -4,7 +4,7 @@ import { injectable } from "@theia/core/shared/inversify";
 import type { ContinuumWorkflowModel } from "../../generated/api-server";
 import { requirePathSegment } from "../../common/SafeEncoding";
 import { readStartedWorkflowId, startNetworkFailure, StartWorkflowError } from "../../common/StartWorkflowResult";
-import { reply, requireOk, workflowsApi } from "./ApiClients";
+import { NO_CONTENT_REQUEST_OPTIONS, reply, requireOk, workflowsApi } from "./ApiClients";
 
 @injectable()
 export default class WorkflowService {
@@ -34,7 +34,7 @@ export default class WorkflowService {
         const response = await reply(workflowsApi.cancelWorkflow({
             workflowId: requirePathSegment(workflowId),
             reason: reason || undefined,
-        }));
+        }, NO_CONTENT_REQUEST_OPTIONS));
         requireOk(response, 'cancel workflow');
     }
 
@@ -42,7 +42,7 @@ export default class WorkflowService {
         const response = await reply(workflowsApi.terminateWorkflow({
             workflowId: requirePathSegment(workflowId),
             reason: reason || undefined,
-        }));
+        }, NO_CONTENT_REQUEST_OPTIONS));
         requireOk(response, 'terminate workflow');
     }
 }

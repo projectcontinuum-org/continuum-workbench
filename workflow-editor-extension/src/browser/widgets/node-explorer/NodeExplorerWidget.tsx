@@ -52,6 +52,7 @@ import UnfoldLessIcon from '@mui/icons-material/UnfoldLess';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { ThemeProvider, experimental_extendTheme, Experimental_CssVarsProvider as CssVarsProvider } from '@mui/material';
 import { useMUIThemeStore } from '../../store/MUIThemeStore';
+import { toCssVarsThemeOptions } from '../../theme/CssVarsThemeOptions';
 import NodeDragOverlay from './NodeDragOverlay';
 
 /**
@@ -74,7 +75,7 @@ function NodeExplorerToolbarContent({
 }) {
     // Get the current MUI theme from the global store
     const [theme] = useMUIThemeStore((state) => [state.theme]);
-    const cssTheme = experimental_extendTheme(theme);
+    const cssTheme = experimental_extendTheme(toCssVarsThemeOptions(theme));
 
     return (
         <CssVarsProvider theme={cssTheme}>

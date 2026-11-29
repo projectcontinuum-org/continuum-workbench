@@ -1,5 +1,8 @@
-import { Theme, createTheme } from "@mui/material";
+import { Theme } from "@mui/material";
 import { create } from "zustand";
+import { mapTheiaPalette } from "../../common/TheiaPaletteMapping";
+import { continuumComponentOverrides } from "../theme/ContinuumComponentOverrides";
+import { createMuiTheme } from "../theme/MuiThemeFactory";
 import type * as monaco from '@theia/monaco-editor-core';
 
 export type SetFunction<T> = (arg: T)=>T
@@ -14,31 +17,7 @@ export interface MUIThemeState {
 }
 
 export const useMUIThemeStore = create<MUIThemeState>((set)=>({
-    theme: createTheme({
-        palette: {
-            mode: 'dark'
-        },
-        components: {
-            MuiAlert: {
-              styleOverrides: {
-                root: ({ ownerState }) => ({
-                  ...(ownerState.severity === 'info' && {
-                    backgroundColor: '#60a5fa',
-                  }),
-                }),
-              },
-            },
-            MuiCard: {
-              styleOverrides: {
-                root: ({ theme }) => ({
-                  border: '1px solid',
-                  borderColor: theme.palette.divider,
-                  boxShadow: 'none',
-                }),
-              },
-            },
-        }
-    }),
+    theme: createMuiTheme(mapTheiaPalette(() => undefined, 'dark'), { components: continuumComponentOverrides }),
     monacoTheme: 'continuum-dark',
     monaco: null,
     setTheme: (setFunction: SetFunction<Theme>) => {

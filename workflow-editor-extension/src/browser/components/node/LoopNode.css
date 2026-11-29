@@ -9,7 +9,7 @@
 }
 
 .loop-node-body:focus {
-    outline: 2px solid var(--mui-palette-secondary-main, var(--theia-focusBorder));
+    outline: 2px solid var(--mui-palette-secondary-main);
     outline-offset: 2px;
 }
 
@@ -34,7 +34,7 @@
     min-width: 0;
     height: 44px;
     padding: 0 10px;
-    border-bottom: 1px solid var(--mui-palette-divider, var(--theia-editorWidget-border));
+    border-bottom: 1px solid var(--mui-palette-divider);
 }
 
 .loop-node-identity {
@@ -47,13 +47,13 @@
 
 .loop-node-icon {
     flex: 0 0 auto;
-    color: var(--mui-palette-secondary-main, var(--theia-focusBorder));
+    color: var(--mui-palette-secondary-readable, var(--mui-palette-secondary-main));
     font-size: 19px;
 }
 
 .loop-node-kind.MuiTypography-root {
     flex: 0 0 auto;
-    color: var(--mui-palette-secondary-main, var(--theia-focusBorder));
+    color: var(--mui-palette-secondary-readable, var(--mui-palette-secondary-main));
     font-family: var(--theia-ui-monospace-font-family, monospace);
     font-size: 12px;
     font-weight: 700;
@@ -62,7 +62,7 @@
 
 .loop-node-id.MuiTypography-root {
     flex: 0 0 auto;
-    color: var(--mui-palette-text-secondary, var(--theia-ui-font-color2));
+    color: var(--mui-palette-text-secondary);
     font-family: var(--theia-ui-monospace-font-family, monospace);
     font-size: 11px;
     font-weight: 600;
@@ -73,7 +73,7 @@
     flex: 0 1 auto;
     min-width: 32px;
     overflow: hidden;
-    color: var(--mui-palette-text-primary, var(--theia-ui-font-color1));
+    color: var(--mui-palette-text-primary);
     font-size: 15px;
     font-weight: 700;
     text-overflow: ellipsis;
@@ -93,12 +93,12 @@
     padding: 4px 8px;
     border: 0;
     border-radius: 3px;
-    background: color-mix(in srgb, var(--mui-palette-secondary-main, var(--theia-focusBorder)) 12%, transparent);
+    background: color-mix(in srgb, var(--mui-palette-secondary-main) 12%, transparent);
 }
 
 .loop-condition-text {
     overflow: hidden;
-    color: var(--mui-palette-text-primary, var(--theia-ui-font-color1));
+    color: var(--mui-palette-text-primary);
     font-family: var(--theia-ui-monospace-font-family, monospace);
     font-size: 11px;
     line-height: 1.4;
@@ -108,7 +108,7 @@
 
 .loop-maximum {
     flex: 0 0 auto;
-    color: var(--mui-palette-text-secondary, var(--theia-descriptionForeground));
+    color: var(--mui-palette-text-secondary);
     font-family: var(--theia-ui-monospace-font-family, monospace);
     font-size: 11px;
     white-space: nowrap;
@@ -120,10 +120,10 @@
     gap: 3px;
     flex: 0 0 auto;
     padding: 1px 5px;
-    border: 1px solid color-mix(in srgb, var(--mui-palette-warning-main, var(--theia-editorWarning-foreground)) 55%, transparent);
+    border: 1px solid color-mix(in srgb, var(--mui-palette-warning-main) 55%, transparent);
     border-radius: 4px;
-    background: color-mix(in srgb, var(--mui-palette-warning-main, var(--theia-editorWarning-foreground)) 10%, transparent);
-    color: var(--mui-palette-warning-main, var(--theia-editorWarning-foreground));
+    background: color-mix(in srgb, var(--mui-palette-warning-main) 10%, transparent);
+    color: var(--mui-palette-warning-main);
     font-family: var(--theia-ui-monospace-font-family, monospace);
     font-size: 9px;
     white-space: nowrap;
@@ -156,12 +156,12 @@
 .loop-settings-button {
     position: relative;
     z-index: 30;
-    color: var(--mui-palette-secondary-main, var(--theia-focusBorder));
+    color: var(--mui-palette-secondary-readable, var(--mui-palette-secondary-main));
 }
 
 .loop-collapse-header-button:hover,
 .loop-settings-button:hover {
-    background: color-mix(in srgb, var(--mui-palette-secondary-main, var(--theia-focusBorder)) 14%, transparent);
+    background: color-mix(in srgb, var(--mui-palette-secondary-main) 14%, transparent);
 }
 
 .loop-progress-message {
@@ -171,7 +171,7 @@
     box-sizing: border-box;
     height: auto;
     padding: 2px 10px 4px;
-    color: var(--mui-palette-text-secondary, var(--theia-descriptionForeground));
+    color: var(--mui-palette-text-secondary);
     font-family: var(--theia-ui-monospace-font-family, monospace);
     font-size: 10px;
     line-height: 1.4;
@@ -190,7 +190,7 @@
 }
 
 .loop-member-count {
-    color: var(--mui-palette-text-secondary, var(--theia-descriptionForeground));
+    color: var(--mui-palette-text-secondary);
     font-size: 12px;
 }
 
@@ -204,16 +204,16 @@
     box-sizing: border-box;
     width: 10px;
     height: 10px;
-    border: 2px solid var(--mui-palette-secondary-main, var(--theia-focusBorder));
+    border: 2px solid var(--mui-palette-secondary-main);
     border-radius: 50%;
-    background: var(--mui-palette-background-paper, var(--theia-editor-background));
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    background: var(--mui-palette-background-paper);
+    box-shadow: 0 1px 4px color-mix(in srgb, var(--mui-palette-common-black) 45%, transparent);
     opacity: 1;
     transition: transform 120ms ease, background-color 120ms ease;
 }
 
 .react-flow__resize-control.handle.loop-resize-handle:hover {
-    background: var(--mui-palette-secondary-main, var(--theia-focusBorder));
+    background: var(--mui-palette-secondary-main);
     transform: translate(-50%, -50%) scale(1.35);
 }
 
@@ -229,7 +229,7 @@
 
 .react-flow__resize-control.line.loop-resize-line {
     z-index: 15;
-    border-color: color-mix(in srgb, var(--mui-palette-secondary-main, var(--theia-focusBorder)) 70%, transparent);
+    border-color: color-mix(in srgb, var(--mui-palette-secondary-main) 70%, transparent);
     border-style: solid;
     border-width: 1px;
 }

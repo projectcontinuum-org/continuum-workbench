@@ -37,7 +37,7 @@ A Turborepo monorepo containing the browser-based workflow editor and IDE for Pr
 | Workspace | Package | Description |
 |-----------|---------|-------------|
 | `continuum-core` | `@continuum/core` | Types-only shared library — workflow model, node and run types, status enums |
-| `workflow-editor-extension` | `@continuum/workflow-editor-extension` | Eclipse Theia extension — workflow editor, node explorer, execution viewer |
+| `workflow-editor-extension` | `@continuum/workflow-editor-extension` | Eclipse Theia extension — workflow editor, node explorer, execution viewer; canvas, nodes and dialogs take their colours from the active Theia colour theme |
 | `workflow-builder-extension` | `@continuum/workflow-builder-extension` | Theia AI chat agent that builds workflows from a prompt (see its README) |
 | `continuum-workbench` | `@continuum/workbench` | Full Theia IDE application (browser target) |
 | `continuum-workbench-thin` | `@continuum/workbench-thin` | Lightweight Theia application (browser-only) |

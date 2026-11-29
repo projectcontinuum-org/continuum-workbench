@@ -7,7 +7,7 @@ import { CssBaseline, Experimental_CssVarsProvider as CssVarsProvider, experimen
 import WorkflowViewer from "../../components/workflow-viewer/WorkflowViewer";
 import { ReactFlowInstance, ReactFlowProvider, useReactFlow } from "reactflow";
 import { useMUIThemeStore } from "../../store/MUIThemeStore";
-import { ColorRegistry } from "@theia/core/lib/browser/color-registry";
+import { toCssVarsThemeOptions } from "../../theme/CssVarsThemeOptions";
 import ExecutionService, { IExecutionMessage, WatchEventHandler } from "../../service/ExecutionService";
 import WorkflowService from "../../service/WorkflowService";
 import { Disposable } from "@theia/core/shared/vscode-languageserver-protocol";
@@ -36,7 +36,6 @@ export default class WorkflowViewerWidget extends ReactWidget {
 
     constructor(
         private readonly options: WorkflowViewerWidgetOptions,
-        private readonly colorRegistry: ColorRegistry,
         private readonly messageService: MessageService
     ) {
         super();
@@ -153,7 +152,6 @@ export default class WorkflowViewerWidget extends ReactWidget {
                     historyEventCount={this.historyEventCount}
                     historyEventLimit={this.historyEventLimit}
                     setReactflow={(rFlow)=>{this.reactFlow = rFlow}}
-                    colorRegistry={this.colorRegistry}
                     onCancelRequest={this.handleCancelRequest}
                     onTerminateRequest={this.handleTerminateRequest}/>
             </ReactFlowProvider>
@@ -164,7 +162,6 @@ export default class WorkflowViewerWidget extends ReactWidget {
 interface WorkflowViewerWidgetHOCProps {
     workflow?: IWorkflow;
     setReactflow: (reactflow: ReactFlowInstance)=>void;
-    colorRegistry: ColorRegistry;
     executionStatus?: IJobUpdate["status"];
     nodeToOutputsMap: INodeToOutputsMap;
     historyEventCount?: number;
@@ -176,7 +173,6 @@ interface WorkflowViewerWidgetHOCProps {
 function WorkflowViewerWidgetHOC({
     workflow,
     setReactflow,
-    colorRegistry,
     executionStatus,
     nodeToOutputsMap,
     historyEventCount,
@@ -187,12 +183,10 @@ function WorkflowViewerWidgetHOC({
 
     const [theme] = useMUIThemeStore((state)=>([state.theme]))
     const reactFlow = useReactFlow();
-    const cssTheme = experimental_extendTheme(theme);
+    const cssTheme = experimental_extendTheme(toCssVarsThemeOptions(theme));
 
     useEffect(() => {
         setReactflow(reactFlow);
-        theme.palette.background.default = colorRegistry.getCurrentColor("editor.background")!!;
-        return () => {};
     }, [reactFlow, setReactflow]);
 
     return (
