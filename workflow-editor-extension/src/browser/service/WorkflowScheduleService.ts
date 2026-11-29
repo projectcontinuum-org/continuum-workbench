@@ -2,7 +2,7 @@ import { ICreateWorkflowScheduleRequest, IWorkflowSchedule } from "@continuum/co
 import { injectable } from "@theia/core/shared/inversify";
 import type { WorkflowSchedule } from "../../generated/api-server";
 import { requirePathSegment } from "../../common/SafeEncoding";
-import { reply, requireOk, workflowSchedulesApi } from "./ApiClients";
+import { NO_CONTENT_REQUEST_OPTIONS, reply, requireOk, workflowSchedulesApi } from "./ApiClients";
 
 /** The workbench shows only the schedule's own fields; the spec's `timeZone` is null for UTC, the workbench's is unset. */
 function toSchedule(schedule: WorkflowSchedule): IWorkflowSchedule {
@@ -46,7 +46,7 @@ export default class WorkflowScheduleService {
         const response = await reply(workflowSchedulesApi.pauseWorkflowSchedule({
             scheduleId: requirePathSegment(scheduleId),
             note: note || undefined,
-        }));
+        }, NO_CONTENT_REQUEST_OPTIONS));
         requireOk(response, 'pause schedule');
     }
 
@@ -54,17 +54,17 @@ export default class WorkflowScheduleService {
         const response = await reply(workflowSchedulesApi.unpauseWorkflowSchedule({
             scheduleId: requirePathSegment(scheduleId),
             note: note || undefined,
-        }));
+        }, NO_CONTENT_REQUEST_OPTIONS));
         requireOk(response, 'unpause schedule');
     }
 
     async triggerSchedule(scheduleId: string): Promise<void> {
-        const response = await reply(workflowSchedulesApi.triggerWorkflowSchedule({ scheduleId: requirePathSegment(scheduleId) }));
+        const response = await reply(workflowSchedulesApi.triggerWorkflowSchedule({ scheduleId: requirePathSegment(scheduleId) }, NO_CONTENT_REQUEST_OPTIONS));
         requireOk(response, 'trigger schedule');
     }
 
     async deleteSchedule(scheduleId: string): Promise<void> {
-        const response = await reply(workflowSchedulesApi.deleteWorkflowSchedule({ scheduleId: requirePathSegment(scheduleId) }));
+        const response = await reply(workflowSchedulesApi.deleteWorkflowSchedule({ scheduleId: requirePathSegment(scheduleId) }, NO_CONTENT_REQUEST_OPTIONS));
         requireOk(response, 'delete schedule');
     }
 }

@@ -54,6 +54,7 @@ Adding `@theia/plugin-ext` for git support transitively re-introduces `@theia/de
 - Behavior is unchanged: starting a workflow still rejects with a `StartWorkflowError` unless the server returned a workflow id, a node-output 404 is still "Output not available", and path values are still refused when empty, `.` or `..`. A new `HttpReply` helper lets those helpers read an axios response the way they read a `fetch` one.
 - Credentials: the client receives the decrypted secret values from `GET /api/v1/credentials`; `CredentialsService` drops them so they never reach UI state. A credential error now shows the problem-detail `detail` first, then the deprecated `error`.
 - `buildApiUrl` is removed from `SafeEncoding.ts` (the generated client builds URLs); `requirePathSegment` replaces its dot-segment check.
+- Fix: Cancel and Terminate in the workflow run viewer (and pause, resume, run now and delete for schedules) no longer fail with `406 Not Acceptable`. The generated client asks for `application/problem+json` on these bodyless operations, but the api-server only produces `application/json`; the workbench now sends `Accept: application/json` for them (`NO_CONTENT_REQUEST_OPTIONS` in `ApiClients.ts`).
 
 ### Space and Backspace work in node dialog code editors (CONTNM-145)
 
