@@ -11,6 +11,7 @@ import { RemoteFileSystemProvider } from '@theia/filesystem/lib/common/remote-fi
 import { FileChangeType } from '@theia/filesystem/lib/common/files';
 import { INodeRepoTreeItem, IWorkflow, Workflow } from '@continuum/core';
 import WorkflowEditor, { WorkflowEditorRef } from '../../components/workflow-editor/WorkflowEditor';
+import WorkflowEditorErrorBoundary from '../../components/workflow-editor/WorkflowEditorErrorBoundary';
 import { ThemeProvider } from '@mui/material/styles';
 import { Node, Edge, ReactFlowInstance, ReactFlowProvider, useReactFlow } from 'reactflow';
 import { DraggableEvent } from 'react-draggable';
@@ -678,17 +679,18 @@ function WorkflowEditorWidgetHOC({
         <ThemeProvider theme={theme}>
             <CssBaseline />
             <CssVarsProvider theme={cssTheme}></CssVarsProvider>
-            {workflow && <WorkflowEditor
-                key={editorKey}
-                ref={workflowEditorRef}
-                onChange={onChange}
-                workflow={workflow}
-                onContextMenu={onContextMenu}
-                onHistoryChange={onHistoryChange}
-                onRunSuccess={onRunSuccess}
-                onRunFailure={onRunFailure}
-                onTopologyError={onTopologyError}
-                onConfirmLoopDelete={onConfirmLoopDelete}/>}
+            {workflow && <WorkflowEditorErrorBoundary key={editorKey}>
+                <WorkflowEditor
+                    ref={workflowEditorRef}
+                    onChange={onChange}
+                    workflow={workflow}
+                    onContextMenu={onContextMenu}
+                    onHistoryChange={onHistoryChange}
+                    onRunSuccess={onRunSuccess}
+                    onRunFailure={onRunFailure}
+                    onTopologyError={onTopologyError}
+                    onConfirmLoopDelete={onConfirmLoopDelete}/>
+            </WorkflowEditorErrorBoundary>}
         </ThemeProvider>
     );
 }
