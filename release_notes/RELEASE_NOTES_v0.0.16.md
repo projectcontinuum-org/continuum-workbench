@@ -27,6 +27,10 @@ The workflow editor, run viewer, node cards, loop boxes, edges, zoom controls, t
 - The `--mui-palette-*` variables no longer depend on the browser's `prefers-color-scheme` or a stored MUI colour mode: the Theia theme decides.
 - Node shape and layout are unchanged (radius, border width, blur, sizes).
 
+### A workflow that cannot be drawn shows an error instead of a blank page
+
+When the workflow editor throws while drawing a workflow file (for example a node whose `parentId` names a loop that is not in the file, which React Flow rejects with `Parent node … not found`), the editor tab now shows an error message with the reason instead of going blank. The error is also logged to the browser console. Fixing the file on disk reloads the editor and clears the message.
+
 ### Version control (git) in the workbench (CONTNM-167)
 
 The full IDE now ships with Source Control. The workbench runs the VS Code `git` and `git-base` extensions on Theia's plugin host (`@theia/plugin-ext`, `@theia/plugin-ext-vscode`), and `@theia/scm` + `@theia/scm-extra` provide the Source Control view — the same setup the official Theia IDE (Blueprint) uses. There is no `@theia/git`.

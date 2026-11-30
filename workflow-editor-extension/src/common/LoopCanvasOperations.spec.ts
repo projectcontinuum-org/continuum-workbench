@@ -12,9 +12,9 @@ import { findDropTarget, NodeLike } from './LoopTopology';
 
 const loopGraph: NodeLike[] = [
     { id: 'loop', type: 'Loop', position: { x: 10, y: 20 }, width: 520, height: 320, style: { width: 520, height: 320 } },
-    { id: 'member', type: 'BaseNode', parentNode: 'loop', position: { x: 400, y: 120 }, width: 300, height: 80 },
-    { id: 'nested', type: 'Loop', parentNode: 'loop', position: { x: 40, y: 40 }, width: 200, height: 140 },
-    { id: 'nested-member', type: 'BaseNode', parentNode: 'nested', position: { x: 20, y: 20 }, width: 80, height: 30 },
+    { id: 'member', type: 'BaseNode', parentId: 'loop', position: { x: 400, y: 120 }, width: 300, height: 80 },
+    { id: 'nested', type: 'Loop', parentId: 'loop', position: { x: 40, y: 40 }, width: 200, height: 140 },
+    { id: 'nested-member', type: 'BaseNode', parentId: 'nested', position: { x: 20, y: 20 }, width: 80, height: 30 },
     { id: 'outside', type: 'BaseNode', position: { x: 800, y: 20 } },
 ];
 
@@ -66,11 +66,11 @@ describe('deleteSelectedGraph', () => {
         const nestedLoop = result.nodes.find((node) => node.id === 'nested');
         const nestedMember = result.nodes.find((node) => node.id === 'nested-member');
         assert.equal(result.nodes.some((node) => node.id === 'loop'), false);
-        assert.equal(member?.parentNode, undefined);
+        assert.equal(member?.parentId, undefined);
         assert.deepEqual(member?.position, { x: 410, y: 140 });
-        assert.equal(nestedLoop?.parentNode, undefined);
+        assert.equal(nestedLoop?.parentId, undefined);
         assert.deepEqual(nestedLoop?.position, { x: 50, y: 60 });
-        assert.equal(nestedMember?.parentNode, 'nested');
+        assert.equal(nestedMember?.parentId, 'nested');
     });
 
     it('deletes every nested member and connected edge when removing members', () => {
@@ -93,7 +93,7 @@ describe('moveDraggedNode', () => {
         it(`unparents a member dragged ${direction} without changing the saved loop size`, () => {
             const nodes: NodeLike[] = [
                 { id: 'loop', type: 'Loop', position: { x: 10, y: 20 }, width: 520, height: 320 },
-                { id: 'member', type: 'BaseNode', parentNode: 'loop', position: { x: 20, y: 20 }, width: 80, height: 30 },
+                { id: 'member', type: 'BaseNode', parentId: 'loop', position: { x: 20, y: 20 }, width: 80, height: 30 },
             ];
             const start = nodes.map((node) => ({ ...node }));
             const dragged = {
@@ -103,7 +103,7 @@ describe('moveDraggedNode', () => {
             };
             const result = moveDraggedNode(nodes, [], dragged, start);
             const moved = result.nodes.find((node) => node.id === 'member');
-            assert.equal(moved?.parentNode, undefined);
+            assert.equal(moved?.parentId, undefined);
             assert.deepEqual(moved?.position, absoluteDropPosition);
             assert.deepEqual(loopStoredSize('loop', { nodes: result.nodes, edges: [] }), {
                 width: 520,
@@ -118,7 +118,7 @@ describe('moveDraggedNode', () => {
             {
                 id: 'member',
                 type: 'BaseNode',
-                parentNode: 'loop',
+                parentId: 'loop',
                 position: { x: 20, y: 20 },
                 positionAbsolute: { x: 30, y: 40 },
                 width: 80,
@@ -129,7 +129,7 @@ describe('moveDraggedNode', () => {
         const dragged = { ...nodes[1], position: { x: -210, y: 20 } };
         const result = moveDraggedNode(nodes, [], dragged, nodes.map((node) => ({ ...node })));
         const moved = result.nodes.find((node) => node.id === 'member');
-        assert.equal(moved?.parentNode, undefined);
+        assert.equal(moved?.parentId, undefined);
         assert.deepEqual(moved?.position, { x: -200, y: 40 });
     });
 
@@ -153,7 +153,7 @@ describe('moveDraggedNode', () => {
             {
                 id: 'member',
                 type: 'BaseNode',
-                parentNode: 'loop',
+                parentId: 'loop',
                 position: { x: -320, y: 68 },
                 positionAbsolute: { x: 0, y: 0 },
                 width: 172,
@@ -169,7 +169,7 @@ describe('moveDraggedNode', () => {
         );
         const moved = result.nodes.find((node) => node.id === 'member');
 
-        assert.equal(moved?.parentNode, undefined);
+        assert.equal(moved?.parentId, undefined);
         assert.deepEqual(moved?.position, { x: 60, y: 188 });
     });
 
@@ -186,7 +186,7 @@ describe('moveDraggedNode', () => {
             {
                 id: 'inner',
                 type: 'Loop',
-                parentNode: 'outer',
+                parentId: 'outer',
                 position: { x: 80, y: 60 },
                 positionAbsolute: { x: -80, y: -60 },
                 width: 200,
@@ -195,7 +195,7 @@ describe('moveDraggedNode', () => {
             {
                 id: 'member',
                 type: 'BaseNode',
-                parentNode: 'inner',
+                parentId: 'inner',
                 position: { x: 650, y: 400 },
                 positionAbsolute: { x: -650, y: -400 },
                 width: 80,
@@ -210,14 +210,14 @@ describe('moveDraggedNode', () => {
         const result = moveDraggedNode(nodes, [], dragged, nodes.map((node) => ({ ...node })));
         const moved = result.nodes.find((node) => node.id === 'member');
 
-        assert.equal(moved?.parentNode, undefined);
+        assert.equal(moved?.parentId, undefined);
         assert.deepEqual(moved?.position, { x: 1030, y: 660 });
     });
 
     it('keeps the node outside loops when the proposed membership creates a cycle', () => {
         const nodes: NodeLike[] = [
             { id: 'loop', type: 'Loop', position: { x: 0, y: 0 }, width: 520, height: 320 },
-            { id: 'inside', type: 'BaseNode', parentNode: 'loop', position: { x: 20, y: 20 } },
+            { id: 'inside', type: 'BaseNode', parentId: 'loop', position: { x: 20, y: 20 } },
             { id: 'outside', type: 'BaseNode', position: { x: 700, y: 0 } },
             { id: 'middle', type: 'BaseNode', position: { x: 600, y: 100 } },
         ];
@@ -228,7 +228,7 @@ describe('moveDraggedNode', () => {
             { source: 'middle', target: 'outside' },
         ], dragged, start);
         assert.equal(result.refused, true);
-        assert.equal(result.nodes.find((node) => node.id === 'outside')?.parentNode, undefined);
+        assert.equal(result.nodes.find((node) => node.id === 'outside')?.parentId, undefined);
         assert.deepEqual(result.nodes.find((node) => node.id === 'outside')?.position, { x: 700, y: 0 });
     });
 });

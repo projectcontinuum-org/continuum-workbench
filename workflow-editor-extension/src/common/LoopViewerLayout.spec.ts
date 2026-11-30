@@ -7,12 +7,12 @@ describe('reserveLoopRuntimeSummarySpace', () => {
     it('moves direct members below the runtime strip and recalculates nested absolute positions', () => {
         const nodes: NodeLike[] = [
             { id: 'outer', type: 'Loop', position: { x: 10, y: 20 } },
-            { id: 'member', type: 'BaseNode', parentNode: 'outer', position: { x: 30, y: 40 } },
-            { id: 'inner', type: 'Loop', parentNode: 'outer', position: { x: 100, y: 80 } },
+            { id: 'member', type: 'BaseNode', parentId: 'outer', position: { x: 30, y: 40 } },
+            { id: 'inner', type: 'Loop', parentId: 'outer', position: { x: 100, y: 80 } },
             {
                 id: 'inner-member',
                 type: 'BaseNode',
-                parentNode: 'inner',
+                parentId: 'inner',
                 position: { x: 5, y: 6 },
                 positionAbsolute: { x: 115, y: 106 },
             },
@@ -31,7 +31,7 @@ describe('reserveLoopRuntimeSummarySpace', () => {
     it('keeps members below the header and run-summary strip even if their saved y-position is zero', () => {
         const nodes: NodeLike[] = [
             { id: 'loop', type: 'Loop' },
-            { id: 'member', type: 'BaseNode', parentNode: 'loop', position: { x: 0, y: 0 } },
+            { id: 'member', type: 'BaseNode', parentId: 'loop', position: { x: 0, y: 0 } },
         ];
         assert.deepEqual(
             reserveLoopRuntimeSummarySpace(nodes, new Set(['loop']))[1].position,
@@ -42,7 +42,7 @@ describe('reserveLoopRuntimeSummarySpace', () => {
     it('does not alter positions when no Loop has a runtime summary', () => {
         const nodes: NodeLike[] = [
             { id: 'loop', type: 'Loop' },
-            { id: 'member', type: 'BaseNode', parentNode: 'loop', position: { x: 10, y: 20 } },
+            { id: 'member', type: 'BaseNode', parentId: 'loop', position: { x: 10, y: 20 } },
         ];
         assert.deepEqual(reserveLoopRuntimeSummarySpace(nodes, new Set()), nodes);
     });

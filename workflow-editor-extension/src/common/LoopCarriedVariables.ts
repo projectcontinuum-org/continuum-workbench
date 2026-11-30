@@ -29,7 +29,7 @@ export interface LoopCarriedFlowGraphLike extends Omit<FlowGraphLike, 'nodes'> {
     nodes: ReadonlyArray<{
         id: string;
         type?: string;
-        parentNode?: string | null;
+        parentId?: string | null;
         data?: { inputs?: Record<string, unknown> | null; collapsed?: boolean | null } | null;
     }>;
 }

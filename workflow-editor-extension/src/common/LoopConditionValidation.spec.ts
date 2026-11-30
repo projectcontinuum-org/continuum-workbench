@@ -36,7 +36,7 @@ describe('withEditedLoopCondition', () => {
                 {
                     id: 'member',
                     type: 'BaseNode',
-                    parentNode: 'loop',
+                    parentId: 'loop',
                     position: { x: 15, y: 25 },
                     data: { properties: {} },
                 },

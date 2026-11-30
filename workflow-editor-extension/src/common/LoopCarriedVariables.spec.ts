@@ -18,7 +18,7 @@ import {
 interface TNode {
     id: string;
     type: string;
-    parentNode?: string;
+    parentId?: string;
     data?: { inputs?: Record<string, unknown> };
 }
 
@@ -29,7 +29,7 @@ interface TEdge {
 }
 
 function node(id: string, loop = false, parent?: string): TNode {
-    return { id, type: loop ? 'Loop' : 'BaseNode', parentNode: parent, data: { inputs: {} } };
+    return { id, type: loop ? 'Loop' : 'BaseNode', parentId: parent, data: { inputs: {} } };
 }
 
 function edge(src: string, tgt: string, handle = 'in'): TEdge {
@@ -180,7 +180,7 @@ describe('inheritedVariablesForEntryMember', () => {
             nodeToOutputs['seed'] = outputs('seed', { x: 1 });
             nodeToOutputs['L'] = outputs('L', {});
 
-            // afterLoop is not inside L (no parentNode)
+            // afterLoop is not inside L (no parentId)
             const result = inheritedVariablesForEntryMember('afterLoop', { ...g, nodeToOutputs }, []);
             assert.deepStrictEqual(result.variables, {});
         });

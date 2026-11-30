@@ -43,12 +43,12 @@ export function moveDraggedNode<T extends NodeLike, E extends GraphLike['edges']
     const absolute = absolutePositionFromParentChain(draggedNode.id, positionGraph);
     const excluded = new Set([draggedNode.id, ...descendants(draggedNode.id, graph)]);
     const center = nodeCenter(draggedNode, absolute);
-    const parentNode = findDropTarget(center, positionGraph, excluded);
+    const parentId = findDropTarget(center, positionGraph, excluded);
     const proposed = orderParentFirst(currentNodes.map((node) => node.id === draggedNode.id
         ? {
             ...node,
-            parentNode,
-            position: toRelativePositionFromParentChain(absolute, parentNode, positionGraph),
+            parentId,
+            position: toRelativePositionFromParentChain(absolute, parentId, positionGraph),
             positionAbsolute: undefined,
         } as T
         : node));
@@ -68,7 +68,7 @@ function nodeCenter(node: NodeLike, absolute: Point): Point {
 function restoreMembership<T extends NodeLike>(nodes: T[], before?: T): T[] {
     if (!before) return nodes;
     return nodes.map((node) => node.id === before.id
-        ? { ...node, parentNode: before.parentNode, position: before.position, positionAbsolute: undefined } as T
+        ? { ...node, parentId: before.parentId, position: before.position, positionAbsolute: undefined } as T
         : node);
 }
 
@@ -124,9 +124,9 @@ export function deleteSelectedGraph<T extends NodeLike, E extends GraphLike['edg
     }
     const deletedLoopIds = new Set(selectedLoops.map((loop) => loop.id));
     const nextNodes = nodes.filter((node) => !deleteIds.has(node.id)).map((node) => {
-        if (!node.parentNode || !deletedLoopIds.has(node.parentNode)) return node;
+        if (!node.parentId || !deletedLoopIds.has(node.parentId)) return node;
         const absolute = absolutePosition(node.id, graph);
-        return { ...node, parentNode: undefined, position: absolute, positionAbsolute: undefined } as T;
+        return { ...node, parentId: undefined, position: absolute, positionAbsolute: undefined } as T;
     });
     const nextEdges = edges.filter((edge) => !deleteIds.has(edge.source) && !deleteIds.has(edge.target));
     return { nodes: nextNodes, edges: nextEdges };

@@ -47,9 +47,9 @@ describe('descendants', () => {
     it('does not include descendants of unrelated sibling loops', () => {
         const graph = { nodes: [
             { id: 'L1', type: 'Loop' },
-            { id: 'A', type: 'BaseNode', parentNode: 'L1' },
+            { id: 'A', type: 'BaseNode', parentId: 'L1' },
             { id: 'L2', type: 'Loop' },
-            { id: 'B', type: 'BaseNode', parentNode: 'L2' },
+            { id: 'B', type: 'BaseNode', parentId: 'L2' },
         ], edges: [] };
         assert.deepStrictEqual([...descendants('L1', graph)], ['A']);
         assert.deepStrictEqual([...descendants('L2', graph)], ['B']);
@@ -58,8 +58,8 @@ describe('descendants', () => {
     it('includes only nested descendants in their containing scope', () => {
         const graph = { nodes: [
             { id: 'outer', type: 'Loop' },
-            { id: 'inner', type: 'Loop', parentNode: 'outer' },
-            { id: 'inside', type: 'BaseNode', parentNode: 'inner' },
+            { id: 'inner', type: 'Loop', parentId: 'outer' },
+            { id: 'inside', type: 'BaseNode', parentId: 'inner' },
             { id: 'sibling', type: 'Loop' },
         ], edges: [] };
         assert.deepStrictEqual([...descendants('outer', graph)], ['inner', 'inside']);
@@ -69,11 +69,11 @@ describe('descendants', () => {
 
 describe('wouldCreateCycle', () => {
     it('rejects a connection from a member to its own loop box', () => {
-        const graph = { nodes: [{ id: 'L1', type: 'Loop' }, { id: 'N1', type: 'BaseNode', parentNode: 'L1' }], edges: [] };
+        const graph = { nodes: [{ id: 'L1', type: 'Loop' }, { id: 'N1', type: 'BaseNode', parentId: 'L1' }], edges: [] };
         assert.equal(wouldCreateCycle('N1', 'L1', graph), true);
     });
     it('rejects a connection from a loop box to its member', () => {
-        const graph = { nodes: [{ id: 'L1', type: 'Loop' }, { id: 'N1', type: 'BaseNode', parentNode: 'L1' }], edges: [] };
+        const graph = { nodes: [{ id: 'L1', type: 'Loop' }, { id: 'N1', type: 'BaseNode', parentId: 'L1' }], edges: [] };
         assert.equal(wouldCreateCycle('L1', 'N1', graph), true);
     });
 
@@ -81,8 +81,8 @@ describe('wouldCreateCycle', () => {
         const graph = {
             nodes: [
                 { id: 'L', type: 'Loop' },
-                { id: 'X1', type: 'BaseNode', parentNode: 'L' },
-                { id: 'X2', type: 'BaseNode', parentNode: 'L' },
+                { id: 'X1', type: 'BaseNode', parentId: 'L' },
+                { id: 'X2', type: 'BaseNode', parentId: 'L' },
                 { id: 'Y', type: 'BaseNode' },
             ],
             edges: [{ source: 'X1', target: 'Y' }],
@@ -94,9 +94,9 @@ describe('wouldCreateCycle', () => {
         const graph = {
             nodes: [
                 { id: 'L1', type: 'Loop' },
-                { id: 'A', type: 'BaseNode', parentNode: 'L1' },
+                { id: 'A', type: 'BaseNode', parentId: 'L1' },
                 { id: 'L2', type: 'Loop' },
-                { id: 'B', type: 'BaseNode', parentNode: 'L2' },
+                { id: 'B', type: 'BaseNode', parentId: 'L2' },
             ],
             edges: [],
         };
@@ -113,8 +113,8 @@ describe('directMembers', () => {
     it('returns members directly inside a loop', () => {
         const nodes = [
             { id: 'L1', type: 'Loop' },
-            { id: 'N1', type: 'BaseNode', parentNode: 'L1' },
-            { id: 'N2', type: 'BaseNode', parentNode: 'L1' },
+            { id: 'N1', type: 'BaseNode', parentId: 'L1' },
+            { id: 'N2', type: 'BaseNode', parentId: 'L1' },
             { id: 'N3', type: 'BaseNode' },
         ];
         const graph = { nodes, edges: [] };
@@ -138,14 +138,14 @@ describe('parent-chain position conversion', () => {
             {
                 id: 'inner',
                 type: 'Loop',
-                parentNode: 'outer',
+                parentId: 'outer',
                 position: { x: 80, y: 60 },
                 positionAbsolute: { x: -80, y: -60 },
             },
             {
                 id: 'member',
                 type: 'BaseNode',
-                parentNode: 'inner',
+                parentId: 'inner',
                 position: { x: 650, y: 400 },
                 positionAbsolute: { x: -650, y: -400 },
             },
@@ -169,7 +169,7 @@ describe('collapsedView', () => {
     it('hides members and reattaches crossing edges only in the display view', () => {
         const nodes = [
             { id: 'L', type: 'Loop', position: { x: 0, y: 0 }, width: 300, height: 200, data: { collapsed: true } },
-            { id: 'A', type: 'BaseNode', parentNode: 'L', position: { x: 20, y: 30 } },
+            { id: 'A', type: 'BaseNode', parentId: 'L', position: { x: 20, y: 30 } },
             { id: 'B', type: 'BaseNode', position: { x: 500, y: 40 } },
         ];
         const edges: Array<{
@@ -194,7 +194,7 @@ describe('collapsedView', () => {
     it('routes collapsed display edges to the side facing the other endpoint', () => {
         const nodes = [
             { id: 'loop', type: 'Loop', position: { x: 100, y: 0 }, width: 300, height: 200, data: { collapsed: true } },
-            { id: 'member', type: 'BaseNode', parentNode: 'loop', position: { x: 30, y: 40 } },
+            { id: 'member', type: 'BaseNode', parentId: 'loop', position: { x: 30, y: 40 } },
             { id: 'west', type: 'BaseNode', position: { x: -100, y: 20 } },
             { id: 'east', type: 'BaseNode', position: { x: 700, y: 20 } },
         ];
@@ -227,7 +227,7 @@ describe('collapsedView', () => {
     it('routes an outbound edge past a wide collapsed Loop from its right border', () => {
         const nodes = [
             { id: 'loop', type: 'Loop', position: { x: 400, y: 80 }, width: 1100, height: 330, data: { collapsed: true } },
-            { id: 'member', type: 'BaseNode', parentNode: 'loop', position: { x: 720, y: 110 } },
+            { id: 'member', type: 'BaseNode', parentId: 'loop', position: { x: 720, y: 110 } },
             { id: 'after', type: 'BaseNode', position: { x: 1620, y: 180 } },
         ];
         const edges: Array<{ id: string; source: string; target: string; sourceHandle?: string }> = [
@@ -243,7 +243,7 @@ describe('withLoopScopedEdgeClass', () => {
     it('marks display edges touching loop members while preserving saved edge data', () => {
         const nodes = [
             { id: 'loop', type: 'Loop' },
-            { id: 'inside', type: 'BaseNode', parentNode: 'loop' },
+            { id: 'inside', type: 'BaseNode', parentId: 'loop' },
             { id: 'outside', type: 'BaseNode' },
             { id: 'unrelated', type: 'BaseNode' },
         ];
@@ -261,7 +261,7 @@ describe('withLoopScopedEdgeClass', () => {
 describe('editor ordering and drop target', () => {
     it('orders a loop before its members without changing sibling order', () => {
         const ordered = orderParentFirst([
-            { id: 'member', type: 'BaseNode', parentNode: 'loop' },
+            { id: 'member', type: 'BaseNode', parentId: 'loop' },
             { id: 'loop', type: 'Loop' },
             { id: 'other', type: 'BaseNode' },
         ]);
@@ -271,7 +271,7 @@ describe('editor ordering and drop target', () => {
     it('selects the innermost expanded loop containing the drop point', () => {
         const graph = { nodes: [
             { id: 'outer', type: 'Loop', position: { x: 0, y: 0 }, width: 520, height: 320 },
-            { id: 'inner', type: 'Loop', parentNode: 'outer', position: { x: 60, y: 60 }, width: 200, height: 140 },
+            { id: 'inner', type: 'Loop', parentId: 'outer', position: { x: 60, y: 60 }, width: 200, height: 140 },
         ], edges: [] };
         assert.equal(findDropTarget({ x: 100, y: 100 }, graph), 'inner');
         assert.equal(findDropTarget({ x: 10, y: 10 }, graph), 'outer');
