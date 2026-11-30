@@ -6,6 +6,16 @@ Changes since `release/0.0.14` (the last documented release). This bundles the w
 
 ## Highlights
 
+### The workbench is an installable web app and loads faster on repeat visits
+
+The full IDE (`continuum-workbench/`) now ships a web app manifest, icons and a service worker, so browsers offer to install it as an app and keep its static build files (the application bundle, chunks, fonts, workers) in the browser cache.
+
+- After the first visit, the files of the build are served from the cache without a network round trip; only the page itself, the backend services (JSON-RPC/WebSocket) and the user's files still go to the server. Pages are never served from the cache, because the backend sets its connection-token cookie when it serves them.
+- Each build has its own cache. When a new image is deployed, the first page load after it installs the new worker, which takes over, deletes the old build's cache and reloads the page once, so the page and its lazily loaded files always come from the same build.
+- A service worker and the install prompt need a secure context: serve the workbench over HTTPS (`http://localhost` also works).
+- The files are produced by `yarn build`/`build:prd` (new `build:pwa` step, `continuum-workbench/pwa/`). `yarn watch` does not run it, so a watch build is not cached.
+- `continuum-workbench-thin` is unchanged.
+
 ### Workflow canvas, nodes and dialogs follow the Theia theme
 
 The workflow editor, run viewer, node cards, loop boxes, edges, zoom controls, the node explorer, the workflow runs list and the node, schedule and output dialogs now take their colours from the active Theia colour theme instead of fixed Material blue and lilac. Before, only the canvas background followed the theme; the accent colours stayed at MUI defaults (`#90caf9` / `#ce93d8`) whichever theme was active, and the canvas background was read once when a tab opened.
@@ -126,10 +136,12 @@ Nothing visible changes: none of this was bound, imported or called.
 ## CI
 
 - New `.github/workflows/ci.yml` runs on every pull request and push to `main`: `yarn install --frozen-lockfile --ignore-scripts` then `yarn test` (the specs of `workflow-editor-extension` and `workflow-builder-extension`). `--frozen-lockfile` fails when `package.json` needs an entry `yarn.lock` does not have, so a dependency added without committing the lockfile cannot pass; it does not fail on leftovers, so a removed dependency still passes with its old entries in `yarn.lock`. Image builds and publishing stay in `build-module.yml` and `on-release.yml`.
+- `yarn test` also runs the `@continuum/workbench` specs (`continuum-workbench/pwa/*.spec.js`, plain `node --test`, no dependencies).
 - Specs run with `node --test` against `tsconfig.test.json` (compiles `src/common` to `.test-out`). `jsdom` is a devDependency because `SvgSanitizer.spec.ts` needs a DOM and fails when jsdom is missing (set `ALLOW_NO_JSDOM=1` to run without it; do not set it in CI). New this release: `SafeEncoding`, `StartWorkflowResult`, `NodeDataResult`, `SvgSanitizer`, `XkcdNameGenerator` and `FlowVariables` specs.
 
 ## Upgrade notes
 
+- The workbench is served as a progressive web app: expose it over HTTPS (or `localhost`) for the service worker and install prompt to work. If a reverse proxy sits in front, let `/sw.js`, `/manifest.webmanifest` and `/register-sw.js` through, and make sure the manifest is reachable with the session cookie (it is requested with credentials).
 - Pull `projectcontinuum/continuum-workbench:0.0.16`. The image now runs as the `continuum` user; the cluster manager should run the pod as uid 1000 and mount a PVC at `/home/continuum`.
 - For the Workflow Builder, ensure an api-server with the MCP endpoint is reachable from the workbench backend and set `CONTINUUM_API_SERVER_MCP_URL` if it is not at `http://continuum-platform-api-server:8080/mcp`.
 - Pre-existing schedules whose name was just the workflow name still appear in Manage Schedules (backward-compat fallback). New schedules are stored as `{workflowName}/{scheduleName}.schedule`.

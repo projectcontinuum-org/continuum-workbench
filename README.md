@@ -99,6 +99,10 @@ Open [http://localhost:3002](http://localhost:3002) and start building workflows
 | `yarn format` | Format all TypeScript/Markdown files |
 | `yarn generate:api` | Regenerate the typescript-axios API clients in `workflow-editor-extension/src/generated/` from the OpenAPI specs in a sibling `continuum-platform-core` checkout (uses the `@openapitools/openapi-generator-cli` devDependency, pinned to generator 7.27.0 in `openapitools.json`; needs Java 11+; set `CONTINUUM_API_SPEC_DIR` for another location) |
 
+### Installable web app (PWA)
+
+`continuum-workbench` (the full IDE) builds as a progressive web app: browsers offer to install it, and its static build files are cached in the browser so repeat visits load faster. `yarn build` runs `yarn build:pwa` (`continuum-workbench/pwa/build-pwa.js`) after `theia build`, which adds `manifest.webmanifest`, the icons, `register-sw.js` and a build-specific `sw.js` to `lib/frontend` and links them from `index.html`. Needs HTTPS (or `localhost`). Pages and backend calls are never cached; a new build replaces the old cache and reloads the page once. `yarn watch` does not run this step; if a browser kept a worker from an earlier full build, unregister it in DevTools → Application → Service Workers. `yarn workspace @continuum/workbench test` runs its specs.
+
 ---
 
 ## 📁 Project Structure
@@ -116,6 +120,7 @@ continuum-workbench/
 │   └── src/
 ├── continuum-workbench/               # @continuum/workbench — full Theia IDE
 │   ├── package.json
+│   ├── pwa/                           # manifest, icons, service worker, build-pwa.js (+ specs)
 │   └── src-gen/
 ├── continuum-workbench-thin/          # @continuum/workbench-thin — lightweight
 │   ├── package.json

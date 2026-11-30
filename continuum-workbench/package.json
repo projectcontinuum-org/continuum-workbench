@@ -39,9 +39,11 @@
   },
   "scripts": {
     "download:plugins": "theia download:plugins --rate-limit=15 --parallel=false",
-    "build": "theia build --mode=development",
-    "build:prd": "theia build --mode=production",
-    "build:dev": "theia build --mode=development",
+    "build": "theia build --mode=development && yarn build:pwa",
+    "build:prd": "theia build --mode=production && yarn build:pwa",
+    "build:dev": "theia build --mode=development && yarn build:pwa",
+    "build:pwa": "node pwa/build-pwa.js",
+    "test": "node --test pwa/*.spec.js",
     "rebuild": "theia rebuild:browser --cacheRoot ..",
     "start": "theia start --plugins=local-dir:./plugins --port 3003",
     "watch": "yarn rebuild && theia build --watch --mode development"
