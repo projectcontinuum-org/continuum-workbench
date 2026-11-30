@@ -29,6 +29,7 @@ import { WorkflowClipboardService } from '../../service/WorkflowClipboardService
 import { sha256Hex } from '../../service/Sha256';
 import { findDropTarget, LOOP_NODE_MODEL, orderParentFirst, toRelativePosition } from '../../../common/LoopTopology';
 import { LoopDeleteChoice } from '../../../common/LoopCanvasOperations';
+import { preparePaste } from '../../../common/PasteHandler';
 
 export const WorkflowEditorWidgetOptions = Symbol('WorkflowEditorWidgetOptions');
 export interface WorkflowEditorWidgetOptions {
@@ -523,47 +524,16 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
         const clipboard = this.clipboardService.paste();
         if (!clipboard || !this.reactFlow || clipboard.nodes.length === 0) return;
 
-        // Convert mouse screen position to flow position
-        const mouseFlowPosition = this.reactFlow.screenToFlowPosition(this.lastMousePosition);
-
-        // Calculate the center of copied nodes
-        const minX = Math.min(...clipboard.nodes.map(n => n.position.x));
-        const maxX = Math.max(...clipboard.nodes.map(n => n.position.x));
-        const minY = Math.min(...clipboard.nodes.map(n => n.position.y));
-        const maxY = Math.max(...clipboard.nodes.map(n => n.position.y));
-        const centerX = (minX + maxX) / 2;
-        const centerY = (minY + maxY) / 2;
-
-        // Calculate offset to move nodes to mouse position
-        const offsetX = mouseFlowPosition.x - centerX;
-        const offsetY = mouseFlowPosition.y - centerY;
-
-        const idMap = new Map<string, string>();
-
-        const newNodes = clipboard.nodes.map(node => {
-            const newId = (++this.maxNodeId).toString();
-            idMap.set(node.id, newId);
-            return {
-                ...node,
-                id: newId,
-                position: {
-                    x: node.position.x + offsetX,
-                    y: node.position.y + offsetY
-                },
-                selected: true
-            };
+        const { nodes: newNodes, edges: newEdges } = preparePaste({
+            clipboard,
+            target: this.reactFlow.screenToFlowPosition(this.lastMousePosition),
+            existingNodes: this.reactFlow.getNodes(),
+            nextId: () => (++this.maxNodeId).toString()
         });
-
-        const newEdges = clipboard.edges.map(edge => ({
-            ...edge,
-            id: `${idMap.get(edge.source)}-${idMap.get(edge.target)}`,
-            source: idMap.get(edge.source)!,
-            target: idMap.get(edge.target)!
-        }));
 
         // Deselect existing nodes and add new ones
         this.reactFlow.setNodes(nodes =>
-            nodes.map(n => ({ ...n, selected: false })).concat(newNodes)
+            orderParentFirst([...nodes.map(n => ({ ...n, selected: false })), ...newNodes])
         );
         this.reactFlow.addEdges(newEdges);
         // Defer history recording to allow React state to update first
