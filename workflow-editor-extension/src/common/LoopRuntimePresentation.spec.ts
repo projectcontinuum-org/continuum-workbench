@@ -12,8 +12,8 @@ describe('loopRuntimeSummary', () => {
         const graph = {
             nodes: [
                 { id: 'loop', type: 'Loop', data: { title: 'Fetch until done', properties: { condition: 'vars["hasMore"] == true' } } },
-                { id: 'fetch', type: 'BaseNode', parentNode: 'loop', data: { title: 'Fetch page' } },
-                { id: 'parse', type: 'BaseNode', parentNode: 'loop', data: { title: 'Parse page' } },
+                { id: 'fetch', type: 'BaseNode', parentId: 'loop', data: { title: 'Fetch page' } },
+                { id: 'parse', type: 'BaseNode', parentId: 'loop', data: { title: 'Parse page' } },
                 { id: 'outside', type: 'BaseNode', data: { title: 'Outside' } },
             ],
             edges: [{ source: 'fetch', target: 'parse' }],

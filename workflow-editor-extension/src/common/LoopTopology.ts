@@ -22,7 +22,7 @@ export interface GraphLike {
 export interface NodeLike {
     id: string;
     type?: string;
-    parentNode?: string | null;
+    parentId?: string | null;
     position?: Point;
     positionAbsolute?: Point;
     width?: number | null;
@@ -79,9 +79,9 @@ export function loopIds(graph: GraphLike): string[] {
     return graph.nodes.filter((node) => isLoopNode(node.type ?? '')).map((node) => node.id);
 }
 
-/** The direct children of a loop, as represented by React Flow's top-level parentNode field. */
+/** The direct children of a loop, as represented by React Flow's top-level parentId field. */
 export function directMembers(loopId: string, graph: GraphLike): ReadonlySet<string> {
-    return new Set(graph.nodes.filter((node) => node.parentNode === loopId).map((node) => node.id));
+    return new Set(graph.nodes.filter((node) => node.parentId === loopId).map((node) => node.id));
 }
 
 /** All nested members, including directly nested Loop boxes, but never unrelated loops. */
@@ -96,7 +96,7 @@ function collectDescendants(loopId: string, graph: GraphLike, visiting: Set<stri
     const nextVisiting = new Set(visiting).add(loopId);
     const members = new Set(directMembers(loopId, graph));
     for (const child of graph.nodes) {
-        if (child.parentNode === loopId && isLoopNode(child.type ?? '')) {
+        if (child.parentId === loopId && isLoopNode(child.type ?? '')) {
             collectDescendants(child.id, graph, nextVisiting).forEach((id) => members.add(id));
         }
     }
@@ -110,9 +110,9 @@ export function enclosingLoops(nodeId: string, graph: GraphLike): LoopScope[] {
     const visited = new Set<string>();
     let node = nodesById.get(nodeId);
 
-    while (node?.parentNode && !visited.has(node.parentNode)) {
-        visited.add(node.parentNode);
-        const parent = nodesById.get(node.parentNode);
+    while (node?.parentId && !visited.has(node.parentId)) {
+        visited.add(node.parentId);
+        const parent = nodesById.get(node.parentId);
         if (!parent) {
             break;
         }
@@ -248,12 +248,12 @@ function absolutePositionFromParentChainWithinGraph(
     }
 
     const position = node.position ?? { x: 0, y: 0 };
-    if (!node.parentNode) {
+    if (!node.parentId) {
         return position;
     }
 
     const parentPosition = absolutePositionFromParentChainWithinGraph(
-        node.parentNode,
+        node.parentId,
         nodesById,
         new Set(visited).add(nodeId),
     );
@@ -270,10 +270,10 @@ function absolutePositionWithinGraph(nodeId: string, graph: GraphLike, visited: 
         return node.positionAbsolute;
     }
     const position = node.position ?? { x: 0, y: 0 };
-    if (!node.parentNode) {
+    if (!node.parentId) {
         return position;
     }
-    const parentPosition = absolutePositionWithinGraph(node.parentNode, graph, new Set(visited).add(nodeId));
+    const parentPosition = absolutePositionWithinGraph(node.parentId, graph, new Set(visited).add(nodeId));
     return { x: parentPosition.x + position.x, y: parentPosition.y + position.y };
 }
 
@@ -304,10 +304,10 @@ export function orderParentFirst<T extends NodeLike>(nodes: ReadonlyArray<T>): T
     const nodesById = new Map(nodes.map((node) => [node.id, node]));
     const childrenByParent = new Map<string, T[]>();
     for (const node of nodes) {
-        if (node.parentNode && nodesById.has(node.parentNode)) {
-            const children = childrenByParent.get(node.parentNode) ?? [];
+        if (node.parentId && nodesById.has(node.parentId)) {
+            const children = childrenByParent.get(node.parentId) ?? [];
             children.push(node);
-            childrenByParent.set(node.parentNode, children);
+            childrenByParent.set(node.parentId, children);
         }
     }
     const ordered: T[] = [];
@@ -320,7 +320,7 @@ export function orderParentFirst<T extends NodeLike>(nodes: ReadonlyArray<T>): T
         ordered.push(node);
         (childrenByParent.get(node.id) ?? []).forEach(append);
     };
-    nodes.filter((node) => !node.parentNode || !nodesById.has(node.parentNode)).forEach(append);
+    nodes.filter((node) => !node.parentId || !nodesById.has(node.parentId)).forEach(append);
     nodes.forEach(append);
     return ordered;
 }

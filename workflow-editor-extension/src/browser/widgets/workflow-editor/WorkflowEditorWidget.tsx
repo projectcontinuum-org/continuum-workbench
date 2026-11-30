@@ -357,7 +357,7 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
             id: this.maxNodeId.toString(),
             type: isLoop ? 'Loop' : 'BaseNode',
             position: toRelativePosition(absolutePosition, targetLoopId, graph),
-            parentNode: targetLoopId,
+            parentId: targetLoopId,
             ...(isLoop ? { width: 520, height: 320, style: { width: 520, height: 320 } } : {}),
             data: {
                 ...treeNode.nodeInfo,

@@ -15,7 +15,7 @@ export function reserveLoopRuntimeSummarySpace<T extends NodeLike>(
     });
 
     return nodes.map((node) => {
-        const needsOffset = !!node.parentNode && loopsWithSummary.has(node.parentNode);
+        const needsOffset = !!node.parentId && loopsWithSummary.has(node.parentId);
         const needsAbsolutePosition = recomputeAbsolutePositions.has(node.id);
         if (!needsOffset && !needsAbsolutePosition) return node as T;
         const position = node.position ?? { x: 0, y: 0 };

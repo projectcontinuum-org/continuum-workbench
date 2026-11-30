@@ -41,9 +41,9 @@ export interface WorkflowNode {
      */
     'id': string;
     /**
-     * Id of the innermost loop (`type: Loop`) this node is inside. `position` is then relative to that loop (React Flow `parentNode`). Absent for top-level nodes.
+     * Id of the innermost loop (`type: Loop`) this node is inside. `position` is then relative to that loop (React Flow `parentId`). Absent for top-level nodes.
      */
-    'parentNode'?: string | null;
+    'parentId'?: string | null;
     /**
      * Position of the node in the editor canvas.
      */

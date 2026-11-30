@@ -8,8 +8,8 @@ function counter(start = 10): () => string {
 }
 
 const loop: PastableNode = { id: 'loop', type: 'Loop', position: { x: 100, y: 100 }, width: 520, height: 320 };
-const member: PastableNode = { id: 'member', type: 'BaseNode', parentNode: 'loop', position: { x: 40, y: 50 } };
-const member2: PastableNode = { id: 'member2', type: 'BaseNode', parentNode: 'loop', position: { x: 240, y: 50 } };
+const member: PastableNode = { id: 'member', type: 'BaseNode', parentId: 'loop', position: { x: 40, y: 50 } };
+const member2: PastableNode = { id: 'member2', type: 'BaseNode', parentId: 'loop', position: { x: 240, y: 50 } };
 
 describe('preparePaste', () => {
     it('gives plain nodes new ids, centres them on the target and remaps edges between them', () => {
@@ -46,27 +46,11 @@ describe('preparePaste', () => {
         assert.deepEqual(result.nodes.map((n) => n.id), ['12', '10', '11']);
         const [pastedLoop, pastedMember, pastedMember2] = result.nodes;
         assert.deepEqual(pastedLoop.position, { x: 1000, y: 1000 });
-        assert.equal(pastedLoop.parentNode, undefined);
-        assert.equal(pastedMember.parentNode, '12');
+        assert.equal(pastedLoop.parentId, undefined);
+        assert.equal(pastedMember.parentId, '12');
         assert.deepEqual(pastedMember.position, { x: 40, y: 50 });
-        assert.equal(pastedMember2.parentNode, '12');
+        assert.equal(pastedMember2.parentId, '12');
         assert.deepEqual(pastedMember2.position, { x: 240, y: 50 });
-    });
-
-    it('does not carry the old loop reference, including the parentId form', () => {
-        const result = preparePaste<PastableNode, PastableEdge>({
-            clipboard: {
-                nodes: [loop, { id: 'member', type: 'BaseNode', parentId: 'loop', position: { x: 40, y: 50 } }],
-                edges: [],
-            },
-            target: { x: 0, y: 0 },
-            existingNodes: [],
-            nextId: counter(),
-        });
-
-        const pastedMember = result.nodes.find((n) => n.id === '11');
-        assert.equal(pastedMember?.parentNode, '10');
-        assert.equal('parentId' in (pastedMember ?? {}), false);
     });
 
     it('lets a copied member join the loop on the canvas that is under the target', () => {
@@ -78,7 +62,7 @@ describe('preparePaste', () => {
         });
 
         const [pasted] = result.nodes;
-        assert.equal(pasted.parentNode, 'loop');
+        assert.equal(pasted.parentId, 'loop');
         assert.deepEqual(pasted.position, { x: 200, y: 150 });
     });
 
@@ -91,7 +75,7 @@ describe('preparePaste', () => {
         });
 
         const [pasted] = result.nodes;
-        assert.equal(pasted.parentNode, undefined);
+        assert.equal(pasted.parentId, undefined);
         assert.deepEqual(pasted.position, { x: 2000, y: 2000 });
     });
 
@@ -104,7 +88,7 @@ describe('preparePaste', () => {
         });
 
         const [pasted] = result.nodes;
-        assert.equal(pasted.parentNode, undefined);
+        assert.equal(pasted.parentId, undefined);
         assert.deepEqual(pasted.position, { x: 700, y: 800 });
     });
 

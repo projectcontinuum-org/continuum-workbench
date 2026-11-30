@@ -13,7 +13,6 @@ import {
 
 export interface PastableNode extends NodeLike {
     position: Point;
-    parentId?: string;
     selected?: boolean;
 }
 
@@ -50,10 +49,9 @@ export function preparePaste<N extends PastableNode, E extends PastableEdge>(
     // Step 1: give every copied node its new id up front, so a node can be linked to its (new) loop even when the loop
     // comes later in the clipboard.
     const newIds = new Map(nodes.map((node) => [node.id, nextId()]));
-    const parentOf = (node: N): string | undefined => node.parentNode ?? node.parentId ?? undefined;
     // "Top of the copy" = a node that is not inside another copied node (a plain node, a loop, or a member whose
     // loop was not copied). Only these nodes are moved and re-parented; members of a copied loop travel with it.
-    const isTopOfCopy = (node: N): boolean => !newIds.has(parentOf(node) ?? '');
+    const isTopOfCopy = (node: N): boolean => !newIds.has(node.parentId ?? '');
 
     // Step 2: work out where each copied node was on the canvas. A member's `position` is relative to its loop, so the
     // loop chain is needed to get the absolute position. The copied nodes win over canvas nodes with the same id,
@@ -78,16 +76,13 @@ export function preparePaste<N extends PastableNode, E extends PastableEdge>(
 
     // Step 4: build the pasted nodes.
     const pasted = nodes.map((node): N => {
-        // `parentId` is React Flow's newer name for `parentNode`; only `parentNode` is written back, so a stale
-        // `parentId` pointing at the old loop never survives.
-        const { parentId: _parentId, ...rest } = node;
-        const base = { ...rest, id: newIds.get(node.id)!, selected: true, positionAbsolute: undefined };
+        const base = { ...node, id: newIds.get(node.id)!, selected: true, positionAbsolute: undefined };
 
         // Member of a copied loop: attach it to the pasted loop and keep its position, which is relative to that loop
         // and so already correct after the loop moves.
-        const parent = parentOf(node);
+        const parent = node.parentId;
         if (parent && newIds.has(parent)) {
-            return { ...base, parentNode: newIds.get(parent) } as N;
+            return { ...base, parentId: newIds.get(parent) } as N;
         }
 
         // Top of the copy: move it by the shared offset, then let it join the loop under its new spot (the same rule
@@ -98,7 +93,7 @@ export function preparePaste<N extends PastableNode, E extends PastableEdge>(
         const loopId = findDropTarget(moved, canvas);
         return {
             ...base,
-            parentNode: loopId,
+            parentId: loopId,
             position: toRelativePositionFromParentChain(moved, loopId, canvas),
         } as N;
     });

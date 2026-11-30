@@ -4,7 +4,7 @@ import { absolutePosition, NodeLike } from './LoopTopology';
 
 export interface ConditionNodeLike {
     id: string;
-    parentNode?: string | null;
+    parentId?: string | null;
     position?: { x: number; y: number };
     positionAbsolute?: { x: number; y: number } | null;
     selected?: boolean | null;

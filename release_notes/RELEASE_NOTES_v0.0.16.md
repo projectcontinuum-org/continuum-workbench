@@ -29,7 +29,7 @@ The workflow editor, run viewer, node cards, loop boxes, edges, zoom controls, t
 
 ### A workflow that cannot be drawn shows an error instead of a blank page
 
-When the workflow editor throws while drawing a workflow file (for example a node whose `parentNode` names a loop that is not in the file, which React Flow rejects with `Parent node … not found`), the editor tab now shows an error message with the reason instead of going blank. The error is also logged to the browser console. Fixing the file on disk reloads the editor and clears the message.
+When the workflow editor throws while drawing a workflow file (for example a node whose `parentId` names a loop that is not in the file, which React Flow rejects with `Parent node … not found`), the editor tab now shows an error message with the reason instead of going blank. The error is also logged to the browser console. Fixing the file on disk reloads the editor and clears the message.
 
 ### Version control (git) in the workbench (CONTNM-167)
 
