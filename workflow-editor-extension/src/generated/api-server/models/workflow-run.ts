@@ -38,10 +38,6 @@ export interface WorkflowRun {
      */
     'progressPercentage': number;
     /**
-     * Temporal run id. Node outputs are stored under it, so it is the `runId` of the node output endpoint. Null until the run has started.
-     */
-    'runId'?: string | null;
-    /**
      * Schedule that started the run; null for runs started directly.
      */
     'scheduleId'?: string | null;

@@ -39,6 +39,10 @@ export interface ProblemDetail {
      */
     'instance'?: string;
     /**
+     * Only on 400 for a request body with a NUL character (`\\u0000`): JSON pointer (RFC 6901) of the first string value or object key holding it. Control characters in it are written as `\\uXXXX`; the value itself is never echoed.
+     */
+    'pointer'?: string;
+    /**
      * HTTP status code of this response.
      */
     'status': number;

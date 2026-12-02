@@ -146,6 +146,7 @@ export default class WorkflowViewerWidget extends ReactWidget {
         return (
             <ReactFlowProvider>
                 <WorkflowViewerWidgetHOC
+                    workflowId={this.options.execution.workflowId}
                     workflow={this.workflow}
                     executionStatus={this.executionStatus}
                     nodeToOutputsMap={this.nodeToOutputsMap}
@@ -160,6 +161,8 @@ export default class WorkflowViewerWidget extends ReactWidget {
 }
 
 interface WorkflowViewerWidgetHOCProps {
+    /** Workflow id of the run being viewed. */
+    workflowId: string;
     workflow?: IWorkflow;
     setReactflow: (reactflow: ReactFlowInstance)=>void;
     executionStatus?: IJobUpdate["status"];
@@ -171,6 +174,7 @@ interface WorkflowViewerWidgetHOCProps {
 }
 
 function WorkflowViewerWidgetHOC({
+    workflowId,
     workflow,
     setReactflow,
     executionStatus,
@@ -194,6 +198,7 @@ function WorkflowViewerWidgetHOC({
             <CssBaseline />
             <CssVarsProvider theme={cssTheme}></CssVarsProvider>
             {workflow && <WorkflowViewer
+                workflowId={workflowId}
                 workflowSnapshot={workflow}
                 executionStatus={executionStatus}
                 nodeToOutputsMap={nodeToOutputsMap}

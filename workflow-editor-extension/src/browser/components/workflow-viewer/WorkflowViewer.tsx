@@ -42,6 +42,8 @@ const defaultEdgeOptions = {
 const TERMINAL_STATUSES: ReadonlySet<string> = new Set(['FINISHED', 'FAILED', 'CANCELLED', 'TERMINATED']);
 
 export interface WorkflowViewerProps {
+    /** Workflow id of the run being viewed: node outputs are read under it. */
+    workflowId: string;
     workflowSnapshot: IWorkflow;
     executionStatus?: IJobUpdate["status"];
     nodeToOutputsMap: INodeToOutputsMap
@@ -51,7 +53,7 @@ export interface WorkflowViewerProps {
     onTerminateRequest: () => void;
 }
 
-export default function WorkflowViewer({ workflowSnapshot, executionStatus, nodeToOutputsMap, historyEventCount, historyEventLimit, onCancelRequest, onTerminateRequest }: WorkflowViewerProps) {
+export default function WorkflowViewer({ workflowId, workflowSnapshot, executionStatus, nodeToOutputsMap, historyEventCount, historyEventLimit, onCancelRequest, onTerminateRequest }: WorkflowViewerProps) {
     const ref = useRef<HTMLDivElement | null>(null);
     const [theme] = useMUIThemeStore((state)=>([state.theme]));
     const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
@@ -168,6 +170,7 @@ export default function WorkflowViewer({ workflowSnapshot, executionStatus, node
                 open={true}
                 onClose={onNodeOutputClose}
                 nodeOutputs={nodeOutputs}
+                workflowId={workflowId}
                 nodeId={selectedNodeId}
                 workflowSnapshot={workflowSnapshot}
                 nodeToOutputsMap={nodeToOutputsMap}/>}

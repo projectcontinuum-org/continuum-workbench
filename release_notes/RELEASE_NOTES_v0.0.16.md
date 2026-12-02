@@ -98,8 +98,17 @@ Hardening across the workbench services, landed on `main` with the 0.0.16 bump.
 
 - New `src/common/SafeEncoding.ts` for building request URLs, RSQL values, MQTT topic levels and SVG data URIs; inline SVG is sanitized with `src/common/SvgSanitizer.ts` (the `react-inlinesvg` `preProcessor`). `TableOutputView` and the SVG cell renderer / dialog no longer render unsanitized SVG.
 - `WorkflowService.activateWorkflow` now resolves only when the server returned a workflow id, and otherwise rejects with a `StartWorkflowError` (`src/common/StartWorkflowResult.ts`) — a message safe to show, built from the problem-detail `detail`, Spring's `message` or `error`, or a generic one per status. The Run button shows `Could not start the workflow. <reason>` instead of "started successfully". Never treat a response as a started workflow before checking `response.ok`.
-- Node-output reads go through `DataService`, which never throws for an HTTP or network failure: it returns a `NodeDataResult` (`page`, `not-found` for a 404, or `error`). `TableOutputView` shows "Output not available" for a 404 (not your run, a run too old to have its run id stored, or a run that is gone — the api-server deliberately does not say which). Response bodies are never read before their status is checked.
+- Node-output reads go through `DataService`, which never throws for an HTTP or network failure: it returns a `NodeDataResult` (`page`, `not-found` for a 404, or `error`). `TableOutputView` shows "Output not available" for a 404 (not your run, a run whose outputs are not stored under its workflow id, or a run that is gone — the api-server deliberately does not say which). Response bodies are never read before their status is checked.
 - The schedule, runs, execution and tree services were tightened against the same injection classes.
+
+### Node output previews are read by the run's workflow id (CONTNM-182)
+
+Double-clicking a node in a run reads its output table from `GET /api/v1/data/{workflowId}/nodes/{nodeId}/outputs/{outputId}`, where `workflowId` is the id of the run being viewed (the one the Run button and the Workflow Runs tree use). Platform 0.0.23 stores node outputs under the workflow id instead of Temporal's internal run id, and the workbench follows it.
+
+- The workflow id is passed from the run viewer down to the table (`WorkflowViewerWidget` → `WorkflowViewer` → `NodeOutputViewer` → `TableOutputView`). `DataService.getNodeData(workflowId, storedReference, page, limit)` takes only the node and port from the stored output reference, through the new pure helper `src/common/NodeOutputAddress.ts` (with a spec); it never reads the run from the reference.
+- A stored reference that cannot be addressed (an error text, a malformed value) now shows "Could not load this output. This output has no readable location" instead of throwing.
+- The api-server client in `src/generated/api-server` is regenerated: `getNodeOutputPage` takes `workflowId` instead of `runId`, and `WorkflowRun` no longer has `runId`. The regeneration also picks up node explorer description text already in the committed platform spec (no code change).
+- The output table and the "Output not available" message carry `data-testid="node-output-table"` and `data-testid="node-output-unavailable"`.
 
 ### Workflow Builder agent is visible to the workbench user (CONTNM-159, #36)
 
@@ -148,6 +157,7 @@ Nothing visible changes: none of this was bound, imported or called.
 - The workbench is served as a progressive web app: expose it over HTTPS (or `localhost`) for the service worker and install prompt to work. If a reverse proxy sits in front, let `/sw.js`, `/manifest.webmanifest` and `/register-sw.js` through, and make sure the manifest is reachable with the session cookie (it is requested with credentials).
 - Pull `projectcontinuum/continuum-workbench:0.0.16`. The image now runs as the `continuum` user; the cluster manager should run the pod as uid 1000 and mount a PVC at `/home/continuum`.
 - For the Workflow Builder, ensure an api-server with the MCP endpoint is reachable from the workbench backend and set `CONTINUUM_API_SERVER_MCP_URL` if it is not at `http://continuum-platform-api-server:8080/mcp`.
+- The workbench needs continuum-platform-core 0.0.23 or later: the node output endpoint now takes the run's workflow id. Runs whose outputs were stored before platform 0.0.23, or by a feature worker not rebuilt against its worker starter, keep their outputs under the old run id; their node outputs show "Output not available".
 - Pre-existing schedules whose name was just the workflow name still appear in Manage Schedules (backward-compat fallback). New schedules are stored as `{workflowName}/{scheduleName}.schedule`.
 
 ## Changes
@@ -163,6 +173,7 @@ Nothing visible changes: none of this was bound, imported or called.
 | (this branch) | CONTNM-177 | Call the platform through typescript-axios clients generated from the OpenAPI specs |
 | (this branch) | CONTNM-177 | Remove the unused Node Repository widget, dead API clients, core types and dependencies |
 | (this branch) | CONTNM-171 | Node Outputs dialog: Flow Variables tab (own and inherited), system keys no longer listed as ports |
+| (this branch) | CONTNM-182 | Node output previews are read by the run's workflow id; api-server client regenerated |
 
 ### Loop nodes in the workflow editor and viewer
 

@@ -96,6 +96,8 @@ export interface NodeOutputViewerProps {
     onClose: (value: any) => void;
     initialData?: any;
     nodeOutputs: INodeOutputs;
+    /** Workflow id of the run being viewed: the run the output tables are read from. */
+    workflowId: string;
     /** Id of the node whose outputs are shown; with the two props below, enables the inherited flow variables. */
     nodeId?: string;
     /** Run snapshot, used to walk back through the node's ancestors. */
@@ -104,7 +106,7 @@ export interface NodeOutputViewerProps {
     nodeToOutputsMap?: INodeToOutputsMap;
 }
 
-export default function NodeOutputViewer({ onClose, open, nodeOutputs, nodeId, workflowSnapshot, nodeToOutputsMap }: NodeOutputViewerProps) {
+export default function NodeOutputViewer({ onClose, open, nodeOutputs, workflowId, nodeId, workflowSnapshot, nodeToOutputsMap }: NodeOutputViewerProps) {
 
     // `$variable` (and any other `$` key but `$error`) is not a data port: it is shown on the Flow Variables tab.
     const portIds = React.useMemo(() => dataPortIds(nodeOutputs), [nodeOutputs]);
@@ -291,7 +293,7 @@ export default function NodeOutputViewer({ onClose, open, nodeOutputs, nodeId, w
                                 ))}
                             </Select>
                         )}
-                        {portData?.status == "SUCCESS" && <TableOutputView key={portId} outputData={portData}/>}
+                        {portData?.status == "SUCCESS" && <TableOutputView key={portId} workflowId={workflowId} outputData={portData}/>}
                         {portData?.status == "FAILED" && <Typography
                             variant="h6"
                             color="error"
