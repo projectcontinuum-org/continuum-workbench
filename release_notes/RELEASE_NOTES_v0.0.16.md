@@ -105,11 +105,15 @@ Hardening across the workbench services, landed on `main` with the 0.0.16 bump.
 
 Double-clicking a node in a run reads its output table from `GET /api/v1/data/{workflowId}/nodes/{nodeId}/outputs/{outputId}`, where `workflowId` is the id of the run being viewed (the one the Run button and the Workflow Runs tree use). Platform 0.0.23 stores node outputs under the workflow id instead of Temporal's internal run id, and the workbench follows it.
 
-- The workflow id is passed from the run viewer down to the table (`WorkflowViewerWidget` → `WorkflowViewer` → `NodeOutputViewer` → `TableOutputView`). `DataService.getNodeData(workflowId, storedReference, page, limit)` takes only the node and port from the stored output reference, through the new pure helper `src/common/NodeOutputAddress.ts` (with a spec); it never reads the run from the reference.
+- The workflow id is passed from the run viewer down to the table (`WorkflowViewerWidget` → `WorkflowViewer` → `NodeOutputViewer` → `TableOutputView`). The node id and output (port) id are also passed down explicitly from the run viewer's selected node and selected port; `DataService.getNodeData(workflowId, nodeId, outputId, page, limit)` calls the generated client with those values directly. The pure helper `src/common/NodeOutputAddress.ts` (`isReadableOutputReference`) only confirms a stored output value is a well-formed remote reference before the request is made; it no longer extracts the node or port id from the backend's storage path.
 - Previews read outputs stored in a per-execution folder (platform 0.0.23 gives every node execution its own folder, so a reference is `{remote}<run>/<nodeId>/<execution folder>/output.<port>.<ext>`). `NodeOutputAddress.ts` accepts only that shape; the execution folder is not sent, because the api-server finds it from the run record.
-- A stored reference that cannot be addressed (an error text, a malformed value) now shows "Could not load this output. This output has no readable location" instead of throwing.
+- A stored reference that cannot be addressed (an error text, a malformed value) now shows "This output has no readable location" instead of throwing.
 - The api-server client in `src/generated/api-server` is regenerated: `getNodeOutputPage` takes `workflowId` instead of `runId`, and `WorkflowRun` no longer has `runId`. The regeneration also picks up node explorer description text already in the committed platform spec (no code change).
 - The output table and the "Output not available" message carry `data-testid="node-output-table"` and `data-testid="node-output-unavailable"`.
+
+### Node output previews use the node and port the viewer already holds, not the storage path (CONTNM-191)
+
+The node id and output port id for a node-output read are now threaded down from the run viewer (which already holds them: the selected node and the selected port) through `NodeOutputViewer` → `TableOutputView` → `DataService.getNodeData`, instead of being parsed back out of the backend's stored output reference string. The workbench no longer reverse-engineers the backend's storage-path convention to recover facts the caller already has; the generated client is called with the explicit path parameters directly. A stored output value is still shape-checked with `isReadableOutputReference` (`src/common/NodeOutputAddress.ts`) before the request, so an unreadable value (an error text, a malformed reference) still shows "This output has no readable location" rather than making a request that would fail. No backend change; no visible behaviour change for well-formed outputs.
 
 ### Workflow Builder agent is visible to the workbench user (CONTNM-159, #36)
 
@@ -175,6 +179,7 @@ Nothing visible changes: none of this was bound, imported or called.
 | (this branch) | CONTNM-177 | Remove the unused Node Repository widget, dead API clients, core types and dependencies |
 | (this branch) | CONTNM-171 | Node Outputs dialog: Flow Variables tab (own and inherited), system keys no longer listed as ports |
 | (this branch) | CONTNM-182 | Node output previews are read by the run's workflow id; api-server client regenerated |
+| (this branch) | CONTNM-191 | Thread node id and output id down from the viewer instead of parsing the storage reference |
 
 ### Loop nodes in the workflow editor and viewer
 

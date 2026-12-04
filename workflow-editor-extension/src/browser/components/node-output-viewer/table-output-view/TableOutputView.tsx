@@ -2,6 +2,7 @@ import { IData } from "@continuum/core";
 import { Box, Typography } from "@mui/material";
 import { DataGrid, GridColDef, GridPaginationModel } from "@mui/x-data-grid";
 import React, { useCallback, useEffect, useState } from "react";
+import { isReadableOutputReference } from "../../../../common/NodeOutputAddress";
 import DataService from "../../../service/DataService";
 import { JsonCellRenderer } from "./JsonCellRenderer";
 import { JsonViewerDialog } from "./JsonViewerDialog";
@@ -16,13 +17,23 @@ const dataService = new DataService();
  */
 export const OUTPUT_NOT_AVAILABLE = "Output not available";
 
+/**
+ * Shown when the stored output value is not a readable remote reference (an error text, a malformed value) rather
+ * than a location the api-server can read.
+ */
+export const NO_READABLE_LOCATION = "This output has no readable location";
+
 export interface TableOutputViewProps {
     /** Workflow id of the run being viewed: the run the output is read from. */
     workflowId: string;
+    /** Id of the node whose output is shown; the run viewer already holds it. */
+    nodeId: string;
+    /** Output port id of the node; the selected port in the Node Outputs dialog. */
+    outputId: string;
     outputData: IData;
 }
 
-export function TableOutputView({workflowId, outputData}: TableOutputViewProps) {
+export function TableOutputView({workflowId, nodeId, outputId, outputData}: TableOutputViewProps) {
     const [rows, setRows] = React.useState<any[]>([]);
     const [rowsCount, setRowsCount] = React.useState<number>(0);
     const [columns, setColumns] = React.useState<GridColDef<any>[]>([]);
@@ -68,7 +79,15 @@ export function TableOutputView({workflowId, outputData}: TableOutputViewProps) 
         let stale = false;
         // A new request: a message about the previous output must not stay up while this one loads.
         setUnavailable(null);
-        dataService.getNodeData(workflowId, outputData.data, page, pageSize).then((result) => {
+        // A stored value that is not a readable remote reference (an error text, a malformed value) is never sent to
+        // the api-server: it would only fail. The node id and output id already come from the caller.
+        if (!isReadableOutputReference(outputData.data)) {
+            setUnavailable(NO_READABLE_LOCATION);
+            setRows([]);
+            setLoading(false);
+            return () => { stale = true; };
+        }
+        dataService.getNodeData(workflowId, nodeId, outputId, page, pageSize).then((result) => {
             if (stale) {
                 return;
             }
@@ -139,7 +158,7 @@ export function TableOutputView({workflowId, outputData}: TableOutputViewProps) 
         return () => {
             stale = true;
         };
-    }, [workflowId, outputData, page, pageSize, setRowsCount, setRows, setColumns]);
+    }, [workflowId, nodeId, outputId, outputData, page, pageSize, setRowsCount, setRows, setColumns]);
 
     const onPaginationModelChange = useCallback((model: GridPaginationModel)=>{
         setRows([]);
