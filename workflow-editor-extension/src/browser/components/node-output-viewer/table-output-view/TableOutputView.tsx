@@ -10,14 +10,19 @@ import { SvgViewerDialog } from "./SvgViewerDialog";
 
 const dataService = new DataService();
 
-/** Shown when the api-server answers 404: not your run, a run too old to be readable, or a run that is gone. */
+/**
+ * Shown when the api-server answers 404: not your run, a run whose outputs were stored before platform 0.0.23 (or by a
+ * worker not rebuilt against it, so they are not under the workflow id), or a run that is gone.
+ */
 export const OUTPUT_NOT_AVAILABLE = "Output not available";
 
 export interface TableOutputViewProps {
+    /** Workflow id of the run being viewed: the run the output is read from. */
+    workflowId: string;
     outputData: IData;
 }
 
-export function TableOutputView({outputData}: TableOutputViewProps) {
+export function TableOutputView({workflowId, outputData}: TableOutputViewProps) {
     const [rows, setRows] = React.useState<any[]>([]);
     const [rowsCount, setRowsCount] = React.useState<number>(0);
     const [columns, setColumns] = React.useState<GridColDef<any>[]>([]);
@@ -63,12 +68,12 @@ export function TableOutputView({outputData}: TableOutputViewProps) {
         let stale = false;
         // A new request: a message about the previous output must not stay up while this one loads.
         setUnavailable(null);
-        dataService.getNodeData(outputData.data, page, pageSize).then((result) => {
+        dataService.getNodeData(workflowId, outputData.data, page, pageSize).then((result) => {
             if (stale) {
                 return;
             }
             if (result.kind === "not-found") {
-                // 404: not your run, a run too old to have its run id stored, or a run that no longer exists.
+                // 404: not your run, a run whose outputs are not stored under its workflow id, or a run that is gone.
                 setUnavailable(OUTPUT_NOT_AVAILABLE);
                 setRows([]);
                 setLoading(false);
@@ -134,7 +139,7 @@ export function TableOutputView({outputData}: TableOutputViewProps) {
         return () => {
             stale = true;
         };
-    }, [outputData, page, pageSize, setRowsCount, setRows, setColumns]);
+    }, [workflowId, outputData, page, pageSize, setRowsCount, setRows, setColumns]);
 
     const onPaginationModelChange = useCallback((model: GridPaginationModel)=>{
         setRows([]);
@@ -148,6 +153,7 @@ export function TableOutputView({outputData}: TableOutputViewProps) {
         <>
             {unavailable !== null ? (
                 <Box
+                    data-testid="node-output-unavailable"
                     role="status"
                     sx={{display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "100%", minHeight: 120, p: 2}}>
                     <Typography variant="body1" color="text.secondary">
@@ -156,6 +162,7 @@ export function TableOutputView({outputData}: TableOutputViewProps) {
                 </Box>
             ) : (
             <DataGrid
+                data-testid="node-output-table"
                 rows={rows}
                 rowCount={rowsCount}
                 columns={columns}

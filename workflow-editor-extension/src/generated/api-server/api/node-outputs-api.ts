@@ -31,9 +31,9 @@ import type { ProblemDetail } from '../models';
 export const NodeOutputsApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         *  Returns one page of rows of a table a node produced, for previews in the workbench. The ids come from the output\'s location in the run (`{remote}<runId>/<nodeId>/output.<outputId>.parquet`, see `data.nodeToOutputMap` of `GET /api/v1/workflow-runs/{workflowId}`).  The caller must own the run. On first access the Parquet file is downloaded from object storage into the server\'s cache; the page is then read from it. Read-only.
+         *  Returns one page of rows of a table a node produced, for previews in the workbench. The ids come from the output\'s location in the run (`{remote}<workflowId>/<nodeId>/<executionFolder>/output.<outputId>.parquet`, see `data.nodeToOutputMap` of `GET /api/v1/workflow-runs/{workflowId}`). `workflowId` is the id `POST /api/v1/workflow` returned for the run. The execution folder is not part of the URL: the server reads it from the location the run stores for that node and port (outputs of earlier 0.0.23 builds, stored without one, stay readable).  The caller must own the run. On first access the Parquet file is downloaded from object storage into the server\'s cache; the page is then read from it. Read-only.
          * @summary Read one page of a node output table
-         * @param {string} runId Temporal **run id** of the run (&#x60;runId&#x60; of &#x60;GET /api/v1/workflow-runs/{workflowId}&#x60;, the first segment of the output location), not the workflow id. Must match &#x60;^[A-Za-z0-9._-]{1,255}$&#x60;, must not be &#x60;.&#x60; and must not contain &#x60;..&#x60;.
+         * @param {string} workflowId Workflow id of the run (returned by &#x60;POST /api/v1/workflow&#x60;, also &#x60;workflowId&#x60; of &#x60;GET /api/v1/workflow-runs/{workflowId}&#x60; and the first segment of the output location). Must match &#x60;^[A-Za-z0-9._:-]{1,255}$&#x60;, must not be &#x60;.&#x60; and must not contain &#x60;..&#x60;. The &#x60;:&#x60; is allowed because runs started by a schedule have ids that end in a time (&#x60;&lt;scheduleId&gt;-2026-11-22T01:00:00Z&#x60;).
          * @param {string} nodeId Id of the node in the workflow. Must match &#x60;^[A-Za-z0-9._-]{1,255}$&#x60;, must not be &#x60;.&#x60; and must not contain &#x60;..&#x60;.
          * @param {string} outputId Output port id of the node. Must match &#x60;^[A-Za-z0-9._-]{1,255}$&#x60;, must not be &#x60;.&#x60; and must not contain &#x60;..&#x60;.
          * @param {number} [page] Zero-based page number.
@@ -41,15 +41,15 @@ export const NodeOutputsApiAxiosParamCreator = function (configuration?: Configu
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getNodeOutputPage: async (runId: string, nodeId: string, outputId: string, page?: number, pageSize?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'runId' is not null or undefined
-            assertParamExists('getNodeOutputPage', 'runId', runId)
+        getNodeOutputPage: async (workflowId: string, nodeId: string, outputId: string, page?: number, pageSize?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workflowId' is not null or undefined
+            assertParamExists('getNodeOutputPage', 'workflowId', workflowId)
             // verify required parameter 'nodeId' is not null or undefined
             assertParamExists('getNodeOutputPage', 'nodeId', nodeId)
             // verify required parameter 'outputId' is not null or undefined
             assertParamExists('getNodeOutputPage', 'outputId', outputId)
-            const localVarPath = `/api/v1/data/{runId}/nodes/{nodeId}/outputs/{outputId}`
-                .replace('{runId}', encodeURIComponent(String(runId)))
+            const localVarPath = `/api/v1/data/{workflowId}/nodes/{nodeId}/outputs/{outputId}`
+                .replace('{workflowId}', encodeURIComponent(String(workflowId)))
                 .replace('{nodeId}', encodeURIComponent(String(nodeId)))
                 .replace('{outputId}', encodeURIComponent(String(outputId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
@@ -95,9 +95,9 @@ export const NodeOutputsApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = NodeOutputsApiAxiosParamCreator(configuration)
     return {
         /**
-         *  Returns one page of rows of a table a node produced, for previews in the workbench. The ids come from the output\'s location in the run (`{remote}<runId>/<nodeId>/output.<outputId>.parquet`, see `data.nodeToOutputMap` of `GET /api/v1/workflow-runs/{workflowId}`).  The caller must own the run. On first access the Parquet file is downloaded from object storage into the server\'s cache; the page is then read from it. Read-only.
+         *  Returns one page of rows of a table a node produced, for previews in the workbench. The ids come from the output\'s location in the run (`{remote}<workflowId>/<nodeId>/<executionFolder>/output.<outputId>.parquet`, see `data.nodeToOutputMap` of `GET /api/v1/workflow-runs/{workflowId}`). `workflowId` is the id `POST /api/v1/workflow` returned for the run. The execution folder is not part of the URL: the server reads it from the location the run stores for that node and port (outputs of earlier 0.0.23 builds, stored without one, stay readable).  The caller must own the run. On first access the Parquet file is downloaded from object storage into the server\'s cache; the page is then read from it. Read-only.
          * @summary Read one page of a node output table
-         * @param {string} runId Temporal **run id** of the run (&#x60;runId&#x60; of &#x60;GET /api/v1/workflow-runs/{workflowId}&#x60;, the first segment of the output location), not the workflow id. Must match &#x60;^[A-Za-z0-9._-]{1,255}$&#x60;, must not be &#x60;.&#x60; and must not contain &#x60;..&#x60;.
+         * @param {string} workflowId Workflow id of the run (returned by &#x60;POST /api/v1/workflow&#x60;, also &#x60;workflowId&#x60; of &#x60;GET /api/v1/workflow-runs/{workflowId}&#x60; and the first segment of the output location). Must match &#x60;^[A-Za-z0-9._:-]{1,255}$&#x60;, must not be &#x60;.&#x60; and must not contain &#x60;..&#x60;. The &#x60;:&#x60; is allowed because runs started by a schedule have ids that end in a time (&#x60;&lt;scheduleId&gt;-2026-11-22T01:00:00Z&#x60;).
          * @param {string} nodeId Id of the node in the workflow. Must match &#x60;^[A-Za-z0-9._-]{1,255}$&#x60;, must not be &#x60;.&#x60; and must not contain &#x60;..&#x60;.
          * @param {string} outputId Output port id of the node. Must match &#x60;^[A-Za-z0-9._-]{1,255}$&#x60;, must not be &#x60;.&#x60; and must not contain &#x60;..&#x60;.
          * @param {number} [page] Zero-based page number.
@@ -105,8 +105,8 @@ export const NodeOutputsApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getNodeOutputPage(runId: string, nodeId: string, outputId: string, page?: number, pageSize?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<NodeOutputPage>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getNodeOutputPage(runId, nodeId, outputId, page, pageSize, options);
+        async getNodeOutputPage(workflowId: string, nodeId: string, outputId: string, page?: number, pageSize?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<NodeOutputPage>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getNodeOutputPage(workflowId, nodeId, outputId, page, pageSize, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['NodeOutputsApi.getNodeOutputPage']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -121,14 +121,14 @@ export const NodeOutputsApiFactory = function (configuration?: Configuration, ba
     const localVarFp = NodeOutputsApiFp(configuration)
     return {
         /**
-         *  Returns one page of rows of a table a node produced, for previews in the workbench. The ids come from the output\'s location in the run (`{remote}<runId>/<nodeId>/output.<outputId>.parquet`, see `data.nodeToOutputMap` of `GET /api/v1/workflow-runs/{workflowId}`).  The caller must own the run. On first access the Parquet file is downloaded from object storage into the server\'s cache; the page is then read from it. Read-only.
+         *  Returns one page of rows of a table a node produced, for previews in the workbench. The ids come from the output\'s location in the run (`{remote}<workflowId>/<nodeId>/<executionFolder>/output.<outputId>.parquet`, see `data.nodeToOutputMap` of `GET /api/v1/workflow-runs/{workflowId}`). `workflowId` is the id `POST /api/v1/workflow` returned for the run. The execution folder is not part of the URL: the server reads it from the location the run stores for that node and port (outputs of earlier 0.0.23 builds, stored without one, stay readable).  The caller must own the run. On first access the Parquet file is downloaded from object storage into the server\'s cache; the page is then read from it. Read-only.
          * @summary Read one page of a node output table
          * @param {NodeOutputsApiGetNodeOutputPageRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
         getNodeOutputPage(requestParameters: NodeOutputsApiGetNodeOutputPageRequest, options?: RawAxiosRequestConfig): AxiosPromise<NodeOutputPage> {
-            return localVarFp.getNodeOutputPage(requestParameters.runId, requestParameters.nodeId, requestParameters.outputId, requestParameters.page, requestParameters.pageSize, options).then((request) => request(axios, basePath));
+            return localVarFp.getNodeOutputPage(requestParameters.workflowId, requestParameters.nodeId, requestParameters.outputId, requestParameters.page, requestParameters.pageSize, options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -138,9 +138,9 @@ export const NodeOutputsApiFactory = function (configuration?: Configuration, ba
  */
 export interface NodeOutputsApiGetNodeOutputPageRequest {
     /**
-     * Temporal **run id** of the run (&#x60;runId&#x60; of &#x60;GET /api/v1/workflow-runs/{workflowId}&#x60;, the first segment of the output location), not the workflow id. Must match &#x60;^[A-Za-z0-9._-]{1,255}$&#x60;, must not be &#x60;.&#x60; and must not contain &#x60;..&#x60;.
+     * Workflow id of the run (returned by &#x60;POST /api/v1/workflow&#x60;, also &#x60;workflowId&#x60; of &#x60;GET /api/v1/workflow-runs/{workflowId}&#x60; and the first segment of the output location). Must match &#x60;^[A-Za-z0-9._:-]{1,255}$&#x60;, must not be &#x60;.&#x60; and must not contain &#x60;..&#x60;. The &#x60;:&#x60; is allowed because runs started by a schedule have ids that end in a time (&#x60;&lt;scheduleId&gt;-2026-11-22T01:00:00Z&#x60;).
      */
-    readonly runId: string
+    readonly workflowId: string
 
     /**
      * Id of the node in the workflow. Must match &#x60;^[A-Za-z0-9._-]{1,255}$&#x60;, must not be &#x60;.&#x60; and must not contain &#x60;..&#x60;.
@@ -168,14 +168,14 @@ export interface NodeOutputsApiGetNodeOutputPageRequest {
  */
 export class NodeOutputsApi extends BaseAPI {
     /**
-     *  Returns one page of rows of a table a node produced, for previews in the workbench. The ids come from the output\'s location in the run (`{remote}<runId>/<nodeId>/output.<outputId>.parquet`, see `data.nodeToOutputMap` of `GET /api/v1/workflow-runs/{workflowId}`).  The caller must own the run. On first access the Parquet file is downloaded from object storage into the server\'s cache; the page is then read from it. Read-only.
+     *  Returns one page of rows of a table a node produced, for previews in the workbench. The ids come from the output\'s location in the run (`{remote}<workflowId>/<nodeId>/<executionFolder>/output.<outputId>.parquet`, see `data.nodeToOutputMap` of `GET /api/v1/workflow-runs/{workflowId}`). `workflowId` is the id `POST /api/v1/workflow` returned for the run. The execution folder is not part of the URL: the server reads it from the location the run stores for that node and port (outputs of earlier 0.0.23 builds, stored without one, stay readable).  The caller must own the run. On first access the Parquet file is downloaded from object storage into the server\'s cache; the page is then read from it. Read-only.
      * @summary Read one page of a node output table
      * @param {NodeOutputsApiGetNodeOutputPageRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
     public getNodeOutputPage(requestParameters: NodeOutputsApiGetNodeOutputPageRequest, options?: RawAxiosRequestConfig) {
-        return NodeOutputsApiFp(this.configuration).getNodeOutputPage(requestParameters.runId, requestParameters.nodeId, requestParameters.outputId, requestParameters.page, requestParameters.pageSize, options).then((request) => request(this.axios, this.basePath));
+        return NodeOutputsApiFp(this.configuration).getNodeOutputPage(requestParameters.workflowId, requestParameters.nodeId, requestParameters.outputId, requestParameters.page, requestParameters.pageSize, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

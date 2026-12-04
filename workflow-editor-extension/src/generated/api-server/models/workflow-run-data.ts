@@ -25,7 +25,7 @@ import type { PortData } from './port-data';
  */
 export interface WorkflowRunData {
     /**
-     * Outputs per node: node id → port id → output. A port produced by the node points to its Parquet file (`{remote}<runId>/<nodeId>/output.<port>.parquet`); a node that failed has the port `$error` with the message.
+     * Outputs per node: node id → port id → output. A port produced by the node points to its Parquet file (`{remote}<workflowId>/<nodeId>/<executionFolder>/output.<port>.parquet`, under the run\'s `workflowId`, in the execution folder of the attempt that produced it; outputs of earlier 0.0.23 builds have no execution folder); a node that failed has the port `$error` with the message.
      */
     'nodeToOutputMap': { [key: string]: { [key: string]: PortData; }; };
     /**

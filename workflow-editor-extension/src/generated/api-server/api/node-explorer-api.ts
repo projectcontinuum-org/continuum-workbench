@@ -25,13 +25,15 @@ import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError
 import type { NodeExplorerItem } from '../models';
 // @ts-ignore
 import type { ProblemDetail } from '../models';
+// @ts-ignore
+import type { WorkflowValidationProblem } from '../models';
 /**
  * NodeExplorerApi - axios parameter creator
  */
 export const NodeExplorerApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         *  Returns the Markdown documentation the node\'s worker registered. Cached for a short time (30 s by default), so a re-registered node\'s documentation can lag that long. Not user-scoped: every caller sees the same registry. Read-only.
+         *  Returns the Markdown documentation the node\'s worker registered. Also answers for a registered node that the palette and search do not list at the moment (its worker has stopped or is restarting): expiry only hides a node from the listings. Cached for a short time (30 s by default), so a re-registered node\'s documentation can lag that long. Not user-scoped: every caller sees the same registry. Read-only.
          * @summary Get a node\'s documentation
          * @param {string} nodeId Node id (fully qualified class name of the node model).
          * @param {*} [options] Override http request option.
@@ -65,7 +67,7 @@ export const NodeExplorerApiAxiosParamCreator = function (configuration?: Config
             };
         },
         /**
-         *  Returns the categories and nodes directly under a category of the node palette: categories first (`type: CATEGORY`, `id` = category path to pass as `parentId`), then nodes (`type: NODE`, `id` = node id, `nodeInfo` = the registered definition). The workbench\'s node explorer loads the palette lazily with this. An unknown category is an empty list. Not user-scoped: every caller sees the same registry. Read-only.
+         *  Returns the categories and nodes directly under a category of the node palette: categories first (`type: CATEGORY`, `id` = category path to pass as `parentId`), then nodes (`type: NODE`, `id` = node id, `nodeInfo` = the registered definition). The workbench\'s node explorer loads the palette lazily with this. An unknown category is an empty list. Only nodes that are currently alive are returned: a worker re-announces its nodes every interval, and a node whose worker has not announced it within its time to live (3 minutes by default, set by the worker) is left out until the worker registers it again. A category is returned only while at least one such node is somewhere below it, so a category whose nodes have all expired is absent, and `parentId` of such a category gives an empty list. A node that is left out is not deleted; it is still resolved by node id (see `resolveNodeTaskQueues` and `getNodeDocumentation`). Not user-scoped: every caller sees the same registry. Read-only.
          * @summary List one level of the node palette
          * @param {string} [parentId] Category path (&#x60;/&#x60;-separated, as returned in &#x60;id&#x60;); empty for the root.
          * @param {*} [options] Override http request option.
@@ -100,7 +102,7 @@ export const NodeExplorerApiAxiosParamCreator = function (configuration?: Config
             };
         },
         /**
-         *  Maps each node id to the Temporal task queue of the feature worker that registered it. The orchestration service calls this before dispatching a run\'s nodes; a node id that is not registered is absent from the result (the orchestrator retries until its worker registers). Not user-scoped: every caller sees the same registry. Read-only and idempotent.
+         *  Maps each node id to the Temporal task queue of the feature worker that registered it. The orchestration service calls this before dispatching a run\'s nodes; a node id that is not registered is absent from the result (the orchestrator retries until its worker registers). Also answers for a registered node that the palette and search do not list at the moment (its worker has stopped or is restarting): expiry only hides a node from the listings, it never removes the registration. Not user-scoped: every caller sees the same registry. Read-only and idempotent.
          * @summary Resolve node ids to the task queues of their workers
          * @param {Array<string>} requestBody Node ids to resolve.
          * @param {*} [options] Override http request option.
@@ -135,7 +137,7 @@ export const NodeExplorerApiAxiosParamCreator = function (configuration?: Config
             };
         },
         /**
-         *  Finds registered nodes whose name, description, documentation or node id contains `query` (case-insensitive), and returns them inside their category path (each category has `children`). A blank query returns an empty list. Not user-scoped: every caller sees the same registry. Read-only.
+         *  Finds registered nodes whose name, description, documentation or node id contains `query` (case-insensitive), and returns them inside their category path (each category has `children`). A blank query returns an empty list. Like `listNodeExplorerChildren`, it returns only nodes that are currently alive (announced by their worker within its time to live), and only the categories on their paths; a node whose worker has stopped is not found even when its name matches, and is found again once the worker registers it again. Not user-scoped: every caller sees the same registry. Read-only.
          * @summary Search registered nodes
          * @param {string} query Text to look for. &#x60;%&#x60; and &#x60;_&#x60; match any characters (SQL LIKE wildcards).
          * @param {*} [options] Override http request option.
@@ -181,7 +183,7 @@ export const NodeExplorerApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = NodeExplorerApiAxiosParamCreator(configuration)
     return {
         /**
-         *  Returns the Markdown documentation the node\'s worker registered. Cached for a short time (30 s by default), so a re-registered node\'s documentation can lag that long. Not user-scoped: every caller sees the same registry. Read-only.
+         *  Returns the Markdown documentation the node\'s worker registered. Also answers for a registered node that the palette and search do not list at the moment (its worker has stopped or is restarting): expiry only hides a node from the listings. Cached for a short time (30 s by default), so a re-registered node\'s documentation can lag that long. Not user-scoped: every caller sees the same registry. Read-only.
          * @summary Get a node\'s documentation
          * @param {string} nodeId Node id (fully qualified class name of the node model).
          * @param {*} [options] Override http request option.
@@ -194,7 +196,7 @@ export const NodeExplorerApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         *  Returns the categories and nodes directly under a category of the node palette: categories first (`type: CATEGORY`, `id` = category path to pass as `parentId`), then nodes (`type: NODE`, `id` = node id, `nodeInfo` = the registered definition). The workbench\'s node explorer loads the palette lazily with this. An unknown category is an empty list. Not user-scoped: every caller sees the same registry. Read-only.
+         *  Returns the categories and nodes directly under a category of the node palette: categories first (`type: CATEGORY`, `id` = category path to pass as `parentId`), then nodes (`type: NODE`, `id` = node id, `nodeInfo` = the registered definition). The workbench\'s node explorer loads the palette lazily with this. An unknown category is an empty list. Only nodes that are currently alive are returned: a worker re-announces its nodes every interval, and a node whose worker has not announced it within its time to live (3 minutes by default, set by the worker) is left out until the worker registers it again. A category is returned only while at least one such node is somewhere below it, so a category whose nodes have all expired is absent, and `parentId` of such a category gives an empty list. A node that is left out is not deleted; it is still resolved by node id (see `resolveNodeTaskQueues` and `getNodeDocumentation`). Not user-scoped: every caller sees the same registry. Read-only.
          * @summary List one level of the node palette
          * @param {string} [parentId] Category path (&#x60;/&#x60;-separated, as returned in &#x60;id&#x60;); empty for the root.
          * @param {*} [options] Override http request option.
@@ -207,7 +209,7 @@ export const NodeExplorerApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         *  Maps each node id to the Temporal task queue of the feature worker that registered it. The orchestration service calls this before dispatching a run\'s nodes; a node id that is not registered is absent from the result (the orchestrator retries until its worker registers). Not user-scoped: every caller sees the same registry. Read-only and idempotent.
+         *  Maps each node id to the Temporal task queue of the feature worker that registered it. The orchestration service calls this before dispatching a run\'s nodes; a node id that is not registered is absent from the result (the orchestrator retries until its worker registers). Also answers for a registered node that the palette and search do not list at the moment (its worker has stopped or is restarting): expiry only hides a node from the listings, it never removes the registration. Not user-scoped: every caller sees the same registry. Read-only and idempotent.
          * @summary Resolve node ids to the task queues of their workers
          * @param {Array<string>} requestBody Node ids to resolve.
          * @param {*} [options] Override http request option.
@@ -220,7 +222,7 @@ export const NodeExplorerApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         *  Finds registered nodes whose name, description, documentation or node id contains `query` (case-insensitive), and returns them inside their category path (each category has `children`). A blank query returns an empty list. Not user-scoped: every caller sees the same registry. Read-only.
+         *  Finds registered nodes whose name, description, documentation or node id contains `query` (case-insensitive), and returns them inside their category path (each category has `children`). A blank query returns an empty list. Like `listNodeExplorerChildren`, it returns only nodes that are currently alive (announced by their worker within its time to live), and only the categories on their paths; a node whose worker has stopped is not found even when its name matches, and is found again once the worker registers it again. Not user-scoped: every caller sees the same registry. Read-only.
          * @summary Search registered nodes
          * @param {string} query Text to look for. &#x60;%&#x60; and &#x60;_&#x60; match any characters (SQL LIKE wildcards).
          * @param {*} [options] Override http request option.
@@ -242,7 +244,7 @@ export const NodeExplorerApiFactory = function (configuration?: Configuration, b
     const localVarFp = NodeExplorerApiFp(configuration)
     return {
         /**
-         *  Returns the Markdown documentation the node\'s worker registered. Cached for a short time (30 s by default), so a re-registered node\'s documentation can lag that long. Not user-scoped: every caller sees the same registry. Read-only.
+         *  Returns the Markdown documentation the node\'s worker registered. Also answers for a registered node that the palette and search do not list at the moment (its worker has stopped or is restarting): expiry only hides a node from the listings. Cached for a short time (30 s by default), so a re-registered node\'s documentation can lag that long. Not user-scoped: every caller sees the same registry. Read-only.
          * @summary Get a node\'s documentation
          * @param {NodeExplorerApiGetNodeDocumentationRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -252,7 +254,7 @@ export const NodeExplorerApiFactory = function (configuration?: Configuration, b
             return localVarFp.getNodeDocumentation(requestParameters.nodeId, options).then((request) => request(axios, basePath));
         },
         /**
-         *  Returns the categories and nodes directly under a category of the node palette: categories first (`type: CATEGORY`, `id` = category path to pass as `parentId`), then nodes (`type: NODE`, `id` = node id, `nodeInfo` = the registered definition). The workbench\'s node explorer loads the palette lazily with this. An unknown category is an empty list. Not user-scoped: every caller sees the same registry. Read-only.
+         *  Returns the categories and nodes directly under a category of the node palette: categories first (`type: CATEGORY`, `id` = category path to pass as `parentId`), then nodes (`type: NODE`, `id` = node id, `nodeInfo` = the registered definition). The workbench\'s node explorer loads the palette lazily with this. An unknown category is an empty list. Only nodes that are currently alive are returned: a worker re-announces its nodes every interval, and a node whose worker has not announced it within its time to live (3 minutes by default, set by the worker) is left out until the worker registers it again. A category is returned only while at least one such node is somewhere below it, so a category whose nodes have all expired is absent, and `parentId` of such a category gives an empty list. A node that is left out is not deleted; it is still resolved by node id (see `resolveNodeTaskQueues` and `getNodeDocumentation`). Not user-scoped: every caller sees the same registry. Read-only.
          * @summary List one level of the node palette
          * @param {NodeExplorerApiListNodeExplorerChildrenRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -262,7 +264,7 @@ export const NodeExplorerApiFactory = function (configuration?: Configuration, b
             return localVarFp.listNodeExplorerChildren(requestParameters.parentId, options).then((request) => request(axios, basePath));
         },
         /**
-         *  Maps each node id to the Temporal task queue of the feature worker that registered it. The orchestration service calls this before dispatching a run\'s nodes; a node id that is not registered is absent from the result (the orchestrator retries until its worker registers). Not user-scoped: every caller sees the same registry. Read-only and idempotent.
+         *  Maps each node id to the Temporal task queue of the feature worker that registered it. The orchestration service calls this before dispatching a run\'s nodes; a node id that is not registered is absent from the result (the orchestrator retries until its worker registers). Also answers for a registered node that the palette and search do not list at the moment (its worker has stopped or is restarting): expiry only hides a node from the listings, it never removes the registration. Not user-scoped: every caller sees the same registry. Read-only and idempotent.
          * @summary Resolve node ids to the task queues of their workers
          * @param {NodeExplorerApiResolveNodeTaskQueuesRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -272,7 +274,7 @@ export const NodeExplorerApiFactory = function (configuration?: Configuration, b
             return localVarFp.resolveNodeTaskQueues(requestParameters.requestBody, options).then((request) => request(axios, basePath));
         },
         /**
-         *  Finds registered nodes whose name, description, documentation or node id contains `query` (case-insensitive), and returns them inside their category path (each category has `children`). A blank query returns an empty list. Not user-scoped: every caller sees the same registry. Read-only.
+         *  Finds registered nodes whose name, description, documentation or node id contains `query` (case-insensitive), and returns them inside their category path (each category has `children`). A blank query returns an empty list. Like `listNodeExplorerChildren`, it returns only nodes that are currently alive (announced by their worker within its time to live), and only the categories on their paths; a node whose worker has stopped is not found even when its name matches, and is found again once the worker registers it again. Not user-scoped: every caller sees the same registry. Read-only.
          * @summary Search registered nodes
          * @param {NodeExplorerApiSearchNodesRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -329,7 +331,7 @@ export interface NodeExplorerApiSearchNodesRequest {
  */
 export class NodeExplorerApi extends BaseAPI {
     /**
-     *  Returns the Markdown documentation the node\'s worker registered. Cached for a short time (30 s by default), so a re-registered node\'s documentation can lag that long. Not user-scoped: every caller sees the same registry. Read-only.
+     *  Returns the Markdown documentation the node\'s worker registered. Also answers for a registered node that the palette and search do not list at the moment (its worker has stopped or is restarting): expiry only hides a node from the listings. Cached for a short time (30 s by default), so a re-registered node\'s documentation can lag that long. Not user-scoped: every caller sees the same registry. Read-only.
      * @summary Get a node\'s documentation
      * @param {NodeExplorerApiGetNodeDocumentationRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -340,7 +342,7 @@ export class NodeExplorerApi extends BaseAPI {
     }
 
     /**
-     *  Returns the categories and nodes directly under a category of the node palette: categories first (`type: CATEGORY`, `id` = category path to pass as `parentId`), then nodes (`type: NODE`, `id` = node id, `nodeInfo` = the registered definition). The workbench\'s node explorer loads the palette lazily with this. An unknown category is an empty list. Not user-scoped: every caller sees the same registry. Read-only.
+     *  Returns the categories and nodes directly under a category of the node palette: categories first (`type: CATEGORY`, `id` = category path to pass as `parentId`), then nodes (`type: NODE`, `id` = node id, `nodeInfo` = the registered definition). The workbench\'s node explorer loads the palette lazily with this. An unknown category is an empty list. Only nodes that are currently alive are returned: a worker re-announces its nodes every interval, and a node whose worker has not announced it within its time to live (3 minutes by default, set by the worker) is left out until the worker registers it again. A category is returned only while at least one such node is somewhere below it, so a category whose nodes have all expired is absent, and `parentId` of such a category gives an empty list. A node that is left out is not deleted; it is still resolved by node id (see `resolveNodeTaskQueues` and `getNodeDocumentation`). Not user-scoped: every caller sees the same registry. Read-only.
      * @summary List one level of the node palette
      * @param {NodeExplorerApiListNodeExplorerChildrenRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -351,7 +353,7 @@ export class NodeExplorerApi extends BaseAPI {
     }
 
     /**
-     *  Maps each node id to the Temporal task queue of the feature worker that registered it. The orchestration service calls this before dispatching a run\'s nodes; a node id that is not registered is absent from the result (the orchestrator retries until its worker registers). Not user-scoped: every caller sees the same registry. Read-only and idempotent.
+     *  Maps each node id to the Temporal task queue of the feature worker that registered it. The orchestration service calls this before dispatching a run\'s nodes; a node id that is not registered is absent from the result (the orchestrator retries until its worker registers). Also answers for a registered node that the palette and search do not list at the moment (its worker has stopped or is restarting): expiry only hides a node from the listings, it never removes the registration. Not user-scoped: every caller sees the same registry. Read-only and idempotent.
      * @summary Resolve node ids to the task queues of their workers
      * @param {NodeExplorerApiResolveNodeTaskQueuesRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -362,7 +364,7 @@ export class NodeExplorerApi extends BaseAPI {
     }
 
     /**
-     *  Finds registered nodes whose name, description, documentation or node id contains `query` (case-insensitive), and returns them inside their category path (each category has `children`). A blank query returns an empty list. Not user-scoped: every caller sees the same registry. Read-only.
+     *  Finds registered nodes whose name, description, documentation or node id contains `query` (case-insensitive), and returns them inside their category path (each category has `children`). A blank query returns an empty list. Like `listNodeExplorerChildren`, it returns only nodes that are currently alive (announced by their worker within its time to live), and only the categories on their paths; a node whose worker has stopped is not found even when its name matches, and is found again once the worker registers it again. Not user-scoped: every caller sees the same registry. Read-only.
      * @summary Search registered nodes
      * @param {NodeExplorerApiSearchNodesRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.

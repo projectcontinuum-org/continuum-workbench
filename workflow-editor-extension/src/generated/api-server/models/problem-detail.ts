@@ -27,6 +27,10 @@ export interface ProblemDetail {
      */
     'instance'?: string;
     /**
+     * Only on 400 `Invalid request body` for a JSON body with a NUL character (`\\u0000`): JSON pointer (RFC 6901) of the first string value or object key holding it; the empty string is the whole document. Control characters in it are written as `\\uXXXX`, and it is cut after 200 characters. Absent for every other problem.
+     */
+    'pointer'?: string;
+    /**
      * HTTP status code of this response.
      */
     'status': number;

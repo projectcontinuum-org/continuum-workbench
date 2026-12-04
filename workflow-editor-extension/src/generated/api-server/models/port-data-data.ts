@@ -16,7 +16,7 @@
 
 /**
  * @type PortDataData
- * A string or a JSON object, depending on the port. For a table: a string, its location `{remote}<runId>/<nodeId>/output.<port>.parquet` (read it with the node output endpoint). For `$error`: a string, the error message. For `$variable`: a JSON object of flow variable names to values.
+ * A string or a JSON object, depending on the port. For a table: a string, its location `{remote}<workflowId>/<nodeId>/<executionFolder>/output.<port>.parquet`, under the run\'s workflow id, where `<executionFolder>` (`<yyyyMMdd>T<HHmmssSSS>Z-<uuid>`, UTC) is new for every attempt of the node; outputs of earlier 0.0.23 builds have no execution folder (read it with the node output endpoint). For `$error`: a string, the error message. For `$variable`: a JSON object of flow variable names to values.
  */
 export type PortDataData = object | string;
 

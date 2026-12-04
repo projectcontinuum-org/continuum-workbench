@@ -5,8 +5,8 @@
 export type NodeDataResult<P> =
     | { kind: 'page'; page: P }
     /**
-     * HTTP 404. The api-server answers 404 for a run the caller does not own, for a run too old to have its run id
-     * stored, and for a run that does not exist. The three are deliberately indistinguishable (so a tenant cannot
+     * HTTP 404. The api-server answers 404 for a run the caller does not own, for a run whose outputs are not stored
+     * under its workflow id (stored before platform 0.0.23), and for a run that does not exist. The three are deliberately indistinguishable (so a tenant cannot
      * probe for other tenants' ids), so the UI says one thing for all of them.
      */
     | { kind: 'not-found' }

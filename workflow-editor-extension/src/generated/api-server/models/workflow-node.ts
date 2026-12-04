@@ -37,7 +37,7 @@ export interface WorkflowNode {
      */
     'height': number;
     /**
-     * Node id, unique in the workflow. Edges and node outputs refer to it.
+     * Node id, unique in the workflow. Edges and node outputs refer to it. 1 to 64 letters, digits or underscores; a start or schedule with any other id is rejected (400). The workbench uses numeric ids (`1`, `2`, ...).
      */
     'id': string;
     /**
