@@ -1,5 +1,6 @@
 import { IBaseNodeData, IData, INodeOutputs, IRetryOptions, StageStatus, NodeStatus } from "./types/IBaseNode"
 import Workflow from "./model/Workflow"
+import { WORKFLOW_SUPPORTED_VERSION_MAX, WORKFLOW_SUPPORTED_VERSION_MIN } from "./model/WorkflowFormatVersion"
 import INodeToOutputsMap from "./types/INodeToOutputsMap"
 import IJobUpdate from "./types/IJobUpdate"
 import IWorkflow from "./types/IWorkflow";
@@ -14,6 +15,8 @@ import { IEdgeData, EdgeStatus } from "./types/IEdgeData";
 
 export {
     Workflow,
+    WORKFLOW_SUPPORTED_VERSION_MIN,
+    WORKFLOW_SUPPORTED_VERSION_MAX,
     StageStatus,
     NodeStatus,
     EdgeStatus,

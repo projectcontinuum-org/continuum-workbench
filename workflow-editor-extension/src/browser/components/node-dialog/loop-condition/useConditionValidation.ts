@@ -36,6 +36,7 @@ export function useConditionValidation(condition: string): UseConditionValidatio
             try {
                 const editedWorkflow = withEditedLoopCondition(workflow, loopId, condition);
                 const response = await reply(workflowsApi.validateWorkflow({
+                    // Carries the workflow's own format version: every loaded workflow has one
                     continuumWorkflowModel: editedWorkflow as unknown as ContinuumWorkflowModel,
                 }));
                 if (currentRequestId !== requestId.current) {

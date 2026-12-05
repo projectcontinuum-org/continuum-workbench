@@ -115,6 +115,15 @@ Double-clicking a node in a run reads its output table from `GET /api/v1/data/{w
 
 The node id and output port id for a node-output read are now threaded down from the run viewer (which already holds them: the selected node and the selected port) through `NodeOutputViewer` → `TableOutputView` → `DataService.getNodeData`, instead of being parsed back out of the backend's stored output reference string. The workbench no longer reverse-engineers the backend's storage-path convention to recover facts the caller already has; the generated client is called with the explicit path parameters directly. A stored output value is still shape-checked with `isReadableOutputReference` (`src/common/NodeOutputAddress.ts`) before the request, so an unreadable value (an error text, a malformed reference) still shows "This output has no readable location" rather than making a request that would fail. No backend change; no visible behaviour change for well-formed outputs.
 
+### Workflows carry a format `version` and no client-chosen `id` (CONTNM-191)
+
+The workbench used to compute a workflow id (a SHA-256 of the file path), write it into every `.cwf` file and send it with run, validate and schedule requests. Nothing used it: the server always names a run and a schedule itself. It is gone, and a `version` takes its place, following platform 0.0.23.
+
+- `version` is the workflow file-format version (not an edit counter). The workbench supports a range of versions, `WORKFLOW_SUPPORTED_VERSION_MIN` to `WORKFLOW_SUPPORTED_VERSION_MAX` inclusive (both exported from `@continuum/core`; both `1` today). New `.cwf` files get the maximum. A file keeps its own version when it is saved, and every run, validate and schedule request sends the workflow's own version. The platform refuses a workflow without a version or with one it does not accept.
+- A file that lacks `version` (written before the field existed) opens normally and without a message, and is saved with the maximum. A file with a numeric `version` outside the supported range (or a `version` that is not a number) is **not opened**: the editor shows an error naming the file, the version found and the supported range, the file is left unchanged and saving from that tab is blocked, so it can never be overwritten (Ctrl+S on such a tab does nothing, as the tab has no changes to save; the error is shown when the file is opened). The same check applies when the file changes on disk while it is open (the previous content stays, saving is blocked until the file is readable again). Opening never writes to the file: the version, like the name, reaches the file with the next save. An old workflow-level `id` in a file is ignored on load and dropped on the next save.
+- Removed: `id` from `IWorkflow` and `Workflow` in `@continuum/core`, `src/browser/service/Sha256.ts` (the SHA-256 helper) and the `createHash` call in the editor widget, the `workflowId` prop of `ScheduleWorkflowDialog`, and `id` from the run, validate and schedule requests. The api-server client in `src/generated/api-server` is regenerated (`ContinuumWorkflowModel` loses `id` and gains a required `version`; the rest of the diff is description text already in the committed platform spec).
+- There is no compatibility code for the old `id`: no example or test workflow in this repository carries one.
+
 ### Workflow Builder agent is visible to the workbench user (CONTNM-159, #36)
 
 Previously shipped in `release/0.0.15` but un-noted. The `@WorkflowBuilder` chat agent and its Claude Code twin were not reachable from the running container because the image ran as `root` and put agent files under `/root`, while the cluster manager runs the pod as uid 1000.
@@ -163,6 +172,7 @@ Nothing visible changes: none of this was bound, imported or called.
 - Pull `projectcontinuum/continuum-workbench:0.0.16`. The image now runs as the `continuum` user; the cluster manager should run the pod as uid 1000 and mount a PVC at `/home/continuum`.
 - For the Workflow Builder, ensure an api-server with the MCP endpoint is reachable from the workbench backend and set `CONTINUUM_API_SERVER_MCP_URL` if it is not at `http://continuum-platform-api-server:8080/mcp`.
 - The workbench needs continuum-platform-core 0.0.23 or later: the node output endpoint now takes the run's workflow id. Runs whose outputs were stored before platform 0.0.23, or by a feature worker not rebuilt against its worker starter, keep their outputs under the old run id; their node outputs show "Output not available".
+- The platform now requires `"version": 1` on every workflow and has no workflow `id`, so this workbench needs the same platform build, and an older workbench no longer works against it. Schedules and runs created before the change cannot be read by the platform: dev and test stacks must delete old schedules and clear old runs, then recreate schedules with this workbench (see the platform release notes). `.cwf` files need no manual edit: opening and saving one in this workbench adds the version (the newest supported, `1` today) and drops the old `id`; a file written by another tool must carry a supported `"version"` (`1` today) or the workbench refuses to open it.
 - Pre-existing schedules whose name was just the workflow name still appear in Manage Schedules (backward-compat fallback). New schedules are stored as `{workflowName}/{scheduleName}.schedule`.
 
 ## Changes
@@ -180,6 +190,7 @@ Nothing visible changes: none of this was bound, imported or called.
 | (this branch) | CONTNM-171 | Node Outputs dialog: Flow Variables tab (own and inherited), system keys no longer listed as ports |
 | (this branch) | CONTNM-182 | Node output previews are read by the run's workflow id; api-server client regenerated |
 | (this branch) | CONTNM-191 | Thread node id and output id down from the viewer instead of parsing the storage reference |
+| (this branch) | CONTNM-191 | Remove the client-chosen workflow `id` (and the SHA-256 helper); write and send the workflow format `version`; api-server client regenerated |
 
 ### Loop nodes in the workflow editor and viewer
 

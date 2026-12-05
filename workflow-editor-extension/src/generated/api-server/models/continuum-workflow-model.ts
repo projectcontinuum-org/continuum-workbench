@@ -33,10 +33,6 @@ export interface ContinuumWorkflowModel {
      */
     'edges'?: Array<WorkflowEdge>;
     /**
-     * Workflow id, chosen by the workbench (64 hex characters for generated workflows).
-     */
-    'id': string;
-    /**
      * Workflow name, normally the `.cwf` path in the workbench workspace. A run stores it as its `workflowUri` and the run history groups by it, so it must be a valid relative URI (no spaces).
      */
     'name': string;
@@ -44,5 +40,9 @@ export interface ContinuumWorkflowModel {
      * The nodes of the graph.
      */
     'nodes'?: Array<WorkflowNode>;
+    /**
+     * Format version of the workflow layout (the shape of this model and of a `.cwf` file), not an edit counter. It changes only when the platform changes the layout. Required: a workflow without it is refused. It must be a JSON integer such as `1`: a decimal number (even `1.0` or `1e0`), a string (`\"1\"`), a boolean, `null`, an array or an object is refused with a 400 that says so, not rounded or converted. The server accepts any version from 1 to 1, both included; any other integer is a 400 that names this range.
+     */
+    'version': number;
 }
 

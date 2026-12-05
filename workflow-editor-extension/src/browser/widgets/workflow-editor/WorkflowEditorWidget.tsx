@@ -9,7 +9,7 @@ import React, { useEffect } from "react";
 import { Disposable, MessageService, UNTITLED_SCHEME, URI } from "@theia/core";
 import { RemoteFileSystemProvider } from '@theia/filesystem/lib/common/remote-file-system-provider';
 import { FileChangeType } from '@theia/filesystem/lib/common/files';
-import { INodeRepoTreeItem, IWorkflow, Workflow } from '@continuum/core';
+import { INodeRepoTreeItem, IWorkflow, Workflow, WORKFLOW_SUPPORTED_VERSION_MAX, WORKFLOW_SUPPORTED_VERSION_MIN } from '@continuum/core';
 import WorkflowEditor, { WorkflowEditorRef } from '../../components/workflow-editor/WorkflowEditor';
 import WorkflowEditorErrorBoundary from '../../components/workflow-editor/WorkflowEditorErrorBoundary';
 import { ThemeProvider } from '@mui/material/styles';
@@ -26,10 +26,14 @@ import { ContextMenuRenderer } from '@theia/core/lib/browser/context-menu-render
 import { ContextKeyService, ContextKey } from '@theia/core/lib/browser/context-key-service';
 import { WORKFLOW_EDITOR_CONTEXT_MENU } from '../../menu/WorkflowEditorContextMenu';
 import { WorkflowClipboardService } from '../../service/WorkflowClipboardService';
-import { sha256Hex } from '../../service/Sha256';
+import { isSupportedVersion, SupportedVersionRange, unsupportedFileVersionReason, UnsupportedWorkflowVersionError, workflowVersionOrDefault } from '../../../common/WorkflowFileVersion';
+import { decideReload, ParseOutcome } from '../../../common/WorkflowReloadDecision';
+import UnsupportedWorkflowNotice from '../../components/workflow-editor/UnsupportedWorkflowNotice';
 import { findDropTarget, LOOP_NODE_MODEL, orderParentFirst, toRelativePosition } from '../../../common/LoopTopology';
 import { LoopDeleteChoice } from '../../../common/LoopCanvasOperations';
 import { preparePaste } from '../../../common/PasteHandler';
+
+const SUPPORTED_VERSIONS: SupportedVersionRange = { min: WORKFLOW_SUPPORTED_VERSION_MIN, max: WORKFLOW_SUPPORTED_VERSION_MAX };
 
 export const WorkflowEditorWidgetOptions = Symbol('WorkflowEditorWidgetOptions');
 export interface WorkflowEditorWidgetOptions {
@@ -61,6 +65,10 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
     protected editorKey = 0;
     protected reloadTimer?: ReturnType<typeof setTimeout>;
     protected reloadPromptOpen = false;
+    /** Why the file was refused (unsupported format version), shown in place of the editor when nothing is loaded. */
+    protected unsupportedReason?: string;
+    /** The refused file text last reported, so repeated change events for the same text do not repeat the error. */
+    protected refusedContent?: string;
 
     protected handleTopologyError = (message: string): void => {
         this.messageService.error(message);
@@ -94,6 +102,7 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
         this._uri = new URI(options.uri);
         console.log("WorkflowEditorWidget Constructing ", options);
         this.workflowDocument = new WorkflowDocument(remoteFileSystemProvider, this._uri);
+        this.workflowDocument.onSaveBlocked = reason => this.messageService.error(reason);
         this.workflowEditorFocusKey = this.contextKeyService.createKey('workflowEditorFocus', false);
 
         // Add focus/blur event listeners to properly track focus state
@@ -121,10 +130,6 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
         this.lastMousePosition = { x: event.clientX, y: event.clientY };
     }
 
-    async createHash(input: string) {
-        return sha256Hex(input);
-    }
-
     async loadFileContent() {
         if(this._uri.scheme != UNTITLED_SCHEME) {
             this.remoteFileSystemProvider.readFile(this._uri).then(async (bytesArray)=>{
@@ -134,6 +139,10 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
                         this.workflow = await this.parseWorkflow(content);
                         this.workflowDocument.reset(this.workflow, content);
                     } catch(ex) {
+                        if (ex instanceof UnsupportedWorkflowVersionError) {
+                            this.refuseFile(ex.message, content);
+                            return;
+                        }
                         this.messageService.error("Unable to open workflow");
                         console.error("Unable to open workflow", ex);
                     }
@@ -185,15 +194,55 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
     }
 
     /**
-     * Parses the file content. The id and name always follow the file path, as the file may have been renamed or written
-     * by another tool. They are set in memory only: writing them back here would modify a file that tool may still be
-     * writing. They reach the file with the next save.
+     * Parses the file content. The name always follows the file path, as the file may have been renamed or written by
+     * another tool. A version inside the supported range is kept as the workflow's own; a file without a version
+     * predates the field and gets the newest supported one. A numeric version outside the range is refused with an
+     * UnsupportedWorkflowVersionError, because opening it would let a save silently rewrite it in another format.
+     * Name and version are set in memory only: writing them back here would modify a file that tool may still be
+     * writing. They reach the file with the next save. A workflow-level `id` in an old file is not read, so the next
+     * save drops it. Pure: it shows nothing; the callers decide what the user sees.
      */
     protected async parseWorkflow(content: string): Promise<IWorkflow> {
-        const workflow = new Workflow(JSON.parse(content));
-        workflow.id = await this.createHash(this._uri.path.toString());
+        const raw = JSON.parse(content);
+        const refusal = unsupportedFileVersionReason(raw?.version, SUPPORTED_VERSIONS, this._uri.path.base);
+        if (refusal) {
+            throw new UnsupportedWorkflowVersionError(refusal);
+        }
+        const workflow = new Workflow(raw);
+        workflow.version = workflowVersionOrDefault(raw.version, WORKFLOW_SUPPORTED_VERSION_MAX);
         workflow.name = this._uri.path.toString();
         return workflow;
+    }
+
+    /**
+     * The file is in a format this workbench cannot open. Nothing is loaded, the file is never written to (saving is
+     * blocked, whatever an earlier layout restore put in the editor), and the user sees the reason in the pane and as
+     * an error. The pending open action is dropped because there is no workflow to act on.
+     */
+    protected refuseFile(reason: string, content: string): void {
+        this.refusedContent = content;
+        this.unsupportedReason = reason;
+        this.workflow = undefined;
+        this.workflowDocument.blockSaving(reason);
+        (this.options as WorkflowEditorWidgetOptions).pendingAction = undefined;
+        this.messageService.error(reason);
+        this.update();
+    }
+
+    /**
+     * The file was changed on disk into a format this workbench cannot open while a workflow is shown. The workflow
+     * stays (the user may have unsaved edits), but saving is blocked so it cannot overwrite the new file.
+     */
+    protected refuseChangedFile(reason: string, content: string): void {
+        this.refusedContent = content;
+        this.workflowDocument.blockSaving(reason);
+        this.messageService.error(`${reason} The editor still shows the previous content; saving is disabled until the file can be read again.`);
+    }
+
+    protected clearRefusal(): void {
+        this.refusedContent = undefined;
+        this.unsupportedReason = undefined;
+        this.workflowDocument.allowSaving();
     }
 
     protected updateMaxNodeId(): void {
@@ -227,17 +276,39 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
         } catch {
             return;
         }
-        // Our own save, or a file that is being replaced
-        if (!content.trim() || content == this.workflowDocument.syncedContent) {
-            return;
-        }
-        let workflow: IWorkflow;
+        let workflow: IWorkflow | undefined;
+        let parseOutcome: ParseOutcome = 'ok';
+        let refusalReason = '';
         try {
             workflow = await this.parseWorkflow(content);
-        } catch {
-            // Still being written; the change event for the rest of the write reloads it
+        } catch (ex) {
+            parseOutcome = ex instanceof UnsupportedWorkflowVersionError ? 'unsupported' : 'unreadable';
+            refusalReason = ex instanceof UnsupportedWorkflowVersionError ? ex.message : '';
+        }
+        const decision = decideReload({
+            content,
+            syncedContent: this.workflowDocument.syncedContent,
+            refusedContent: this.refusedContent,
+            hasWorkflow: !!this.workflow,
+            parseOutcome,
+        });
+        if (decision === 'clear-refusal') {
+            this.clearRefusal();
             return;
         }
+        if (decision === 'refuse-open') {
+            this.refuseFile(refusalReason, content);
+            return;
+        }
+        if (decision === 'refuse-keep') {
+            this.refuseChangedFile(refusalReason, content);
+            return;
+        }
+        if (decision === 'ignore' || !workflow) {
+            return;
+        }
+        // Readable again (or still): saving is allowed and nothing is refused any more
+        this.clearRefusal();
         if (this.workflowDocument.hasUnsavedEdits()) {
             // Several writes in a row must not stack prompts
             if (this.reloadPromptOpen) {
@@ -270,7 +341,7 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
 
     async createNewWorkflow(uri: URI, name: string): Promise<IWorkflow> {
         return new Workflow({
-            id: await this.createHash(name),
+            version: WORKFLOW_SUPPORTED_VERSION_MAX,
             name: name,
             active: false,
             nodes:[],
@@ -385,6 +456,11 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
 
     restoreState(oldState: object): void {
         console.log("restoreState", oldState);
+        // Only a state in a supported format is usable: one from an older session (no version) or an unsupported format
+        // must not become the workflow, because it would be validated and saved as is. The file load supplies it.
+        if (!isSupportedVersion((oldState as IWorkflow)?.version, SUPPORTED_VERSIONS)) {
+            return;
+        }
         this.workflow = oldState as IWorkflow;
         this.update();
     }
@@ -594,6 +670,7 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
             <ReactFlowProvider>
                 <WorkflowEditorWidgetHOC
                     workflow={this.workflow}
+                    unsupportedReason={this.unsupportedReason}
                     editorKey={this.editorKey}
                     onChange={this.onChange}
                     onContextMenu={this.handleContextMenu}
@@ -611,6 +688,7 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
 
 interface WorkflowEditorWidgetHOCProps {
     workflow?: IWorkflow;
+    unsupportedReason?: string;
     editorKey: number;
     setReactflow: (reactflow: ReactFlowInstance)=>void;
     onChange: (workflow: IWorkflow)=>void;
@@ -625,6 +703,7 @@ interface WorkflowEditorWidgetHOCProps {
 
 function WorkflowEditorWidgetHOC({
         workflow,
+        unsupportedReason,
         editorKey,
         setReactflow,
         onChange,
@@ -649,6 +728,7 @@ function WorkflowEditorWidgetHOC({
         <ThemeProvider theme={theme}>
             <CssBaseline />
             <CssVarsProvider theme={cssTheme}></CssVarsProvider>
+            {!workflow && unsupportedReason && <UnsupportedWorkflowNotice reason={unsupportedReason} />}
             {workflow && <WorkflowEditorErrorBoundary key={editorKey}>
                 <WorkflowEditor
                     ref={workflowEditorRef}

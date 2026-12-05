@@ -92,7 +92,7 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
         let workflowId: string;
         try {
             const response = await workflowService.activateWorkflow({
-                id: workflow.id,
+                version: workflow.version,
                 name: workflow.name,
                 active: true,
                 edges: flowEdges,
@@ -302,8 +302,8 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
                 readOnly={isActive}/>}
             {scheduleDialogState.open && <ScheduleWorkflowDialog
                 open={scheduleDialogState.open}
-                workflowId={workflow.id}
                 workflowName={workflow.name}
+                workflowVersion={workflow.version}
                 nodes={flowNodes}
                 edges={flowEdges}
                 initialTab={scheduleDialogState.initialTab}

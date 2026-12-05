@@ -115,15 +115,16 @@ function getTimeZoneOptions(): string[] {
 
 export interface ScheduleWorkflowDialogProps {
     open: boolean;
-    workflowId: string;
     workflowName: string;
+    /** Format version of the workflow being scheduled; the snapshot is created in the same version. */
+    workflowVersion: number;
     nodes: Node[];
     edges: Edge[];
     initialTab?: 0 | 1;
     onClose: () => void;
 }
 
-export default function ScheduleWorkflowDialog({ open, workflowId, workflowName, nodes, edges, initialTab = 0, onClose }: ScheduleWorkflowDialogProps) {
+export default function ScheduleWorkflowDialog({ open, workflowName, workflowVersion, nodes, edges, initialTab = 0, onClose }: ScheduleWorkflowDialogProps) {
     const scheduleService = React.useMemo(() => new WorkflowScheduleService(), []);
     const timeZoneOptions = React.useMemo(getTimeZoneOptions, []);
 
@@ -260,7 +261,7 @@ export default function ScheduleWorkflowDialog({ open, workflowId, workflowName,
                 cronExpression: cronExpression.trim(),
                 timeZone: timeZone ?? undefined,
                 continuumWorkflowModel: {
-                    id: workflowId,
+                    version: workflowVersion,
                     // The snapshot name becomes the run's `workflowUri` when the schedule fires,
                     // so it carries the tree path `{workflowName}/{scheduleName}.schedule`.
                     // The run tree parses this to nest the run under the workflow → schedule-name node.
@@ -284,7 +285,7 @@ export default function ScheduleWorkflowDialog({ open, workflowId, workflowName,
         } finally {
             setSubmitting(false);
         }
-    }, [scheduleService, cronExpression, timeZone, workflowId, workflowName, sanitizedScheduleName, nodes, edges, hasLoadedSchedules, refreshSchedules]);
+    }, [scheduleService, cronExpression, timeZone, workflowName, workflowVersion, sanitizedScheduleName, nodes, edges, hasLoadedSchedules, refreshSchedules]);
 
     const onTogglePause = React.useCallback(async (schedule: IWorkflowSchedule) => {
         setRowActionInProgress(schedule.scheduleId);
