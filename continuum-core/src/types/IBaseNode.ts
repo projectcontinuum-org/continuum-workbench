@@ -31,6 +31,10 @@ export interface IBaseNodeData {
     nodeModel: string;
     status?: NodeStatus;
     nodeProgress?: INodeProgress;
+    /** Loop runtime state: the current or most recently entered iteration; zero if none began. */
+    iterationCount?: number;
+    /** Loop runtime state: the effective maximum after validation, distinct from the configured property. */
+    maxIterations?: number;
     retryOptions?: IRetryOptions;
     /** Editor state: whether the editor shows this loop collapsed (members hidden). Loop nodes only. */
     collapsed?: boolean | null;

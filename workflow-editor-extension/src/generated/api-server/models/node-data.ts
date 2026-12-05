@@ -52,6 +52,14 @@ export interface NodeData {
      */
     'inputs'?: { [key: string]: NodePort; } | null;
     /**
+     * Loop nodes only: the one-based iteration currently running or most recently entered after the loop ends; `0` means no iteration began. This is backend-owned runtime state, not a workflow setting.
+     */
+    'iterationCount'?: number | null;
+    /**
+     * Loop nodes only: the effective maximum iteration limit after loop settings have been validated. Absent when no valid effective limit was established; it is backend-owned runtime data, not the configured setting.
+     */
+    'maxIterations'?: number | null;
+    /**
      * Registered node type: the fully qualified class name of the node model in its feature worker. Decides which worker (task queue) runs the node.
      */
     'nodeModel': string;

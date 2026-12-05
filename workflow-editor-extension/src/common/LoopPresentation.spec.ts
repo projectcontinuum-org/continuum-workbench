@@ -9,6 +9,7 @@ import {
     conditionShortFormat,
     loopCollapsedWidth,
     loopConditionChipText,
+    loopIterationCountLabel,
     loopMemberCountLabel,
     loopNestingPresentation,
     loopNodeProgressMessage,
@@ -129,20 +130,43 @@ describe('loopRunStatusMessage', () => {
 });
 
 describe('loopNodeProgressMessage', () => {
-    it('shows live iteration progress while the loop is busy', () => {
+    it('keeps structured count labels unchanged when progress wording changes or is omitted', () => {
+        const countLabel = loopIterationCountLabel(2, 5);
+        assert.equal(countLabel, 'Iteration 2 of 5');
         assert.equal(loopNodeProgressMessage('BUSY', 'Iteration 2 of 5', 2, 5), 'Iteration 2 of 5');
+        assert.equal(loopNodeProgressMessage('BUSY', 'Processing current batch', 2, 5), 'Processing current batch');
+        assert.equal(loopNodeProgressMessage('BUSY', undefined, 2, 5), null);
+        assert.equal(loopIterationCountLabel(2, 5), countLabel);
     });
 
-    it('uses counts when a busy loop has no backend message yet', () => {
-        assert.equal(loopNodeProgressMessage('BUSY', undefined, 2, 5), 'Iteration 2 of 5');
-    });
-
-    it('normalizes successful completion grammar and retains other backend messages', () => {
-        assert.equal(loopNodeProgressMessage('SUCCESS', 'Finished after 1 iterations'), 'Finished after 1 iteration');
+    it('preserves received progress text verbatim as explanatory detail', () => {
+        const detail = 'Finished after 1 iterations';
+        assert.equal(loopNodeProgressMessage('SUCCESS', detail, 1, 5), detail);
         assert.equal(
             loopNodeProgressMessage('WARNING', 'Stopped at the limit of 3 iterations'),
             'Stopped at the limit of 3 iterations',
         );
+    });
+
+    it('does not infer a count label from legacy-looking message text when fields are absent', () => {
+        const detail = 'Iteration 4 of 8';
+        assert.equal(loopIterationCountLabel(undefined, undefined), null);
+        assert.equal(loopNodeProgressMessage('BUSY', detail), detail);
+    });
+});
+
+describe('loopIterationCountLabel', () => {
+    it('formats the iteration and effective maximum from structured values', () => {
+        assert.equal(loopIterationCountLabel(2, 5), 'Iteration 2 of 5');
+    });
+
+    it('shows a structured count when the effective maximum is unavailable', () => {
+        assert.equal(loopIterationCountLabel(2), 'Iteration 2');
+    });
+
+    it('returns no count when iterationCount is absent or invalid', () => {
+        assert.equal(loopIterationCountLabel(), null);
+        assert.equal(loopIterationCountLabel(Number.NaN, 5), null);
     });
 });
 

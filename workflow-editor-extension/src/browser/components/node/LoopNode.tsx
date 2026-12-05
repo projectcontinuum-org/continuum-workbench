@@ -24,6 +24,7 @@ import { nodeStatusClass, nodeStatusPresentation } from '../../../common/Executi
 import {
     conditionShortFormat,
     loopConditionChipText,
+    loopIterationCountLabel,
     loopMemberCountLabel,
     loopNestingPresentation,
     loopNodeProgressMessage,
@@ -39,7 +40,6 @@ const CONDITION_MAX_LENGTH = 36;
 
 interface LoopNodeCanvasData extends IBaseNodeData {
     collapsed?: boolean;
-    iterationCount?: number;
     resizeMinWidth?: number;
     resizeMinHeight?: number;
 }
@@ -75,11 +75,13 @@ function LoopNode({
     const conditionLabel = loopConditionChipText(shortCondition ?? conditionText, CONDITION_MAX_LENGTH);
     const maxIterations = nodeData.properties?.maxIterations;
     const hasMaxIterations = typeof maxIterations === 'number' && Number.isFinite(maxIterations);
+    const iterationCountLabel = loopIterationCountLabel(
+        nodeData.iterationCount,
+        nodeData.maxIterations,
+    );
     const progressMessage = loopNodeProgressMessage(
         status,
         nodeData.nodeProgress?.message,
-        nodeData.iterationCount,
-        hasMaxIterations ? maxIterations : undefined,
     );
     const isWorking = isNodeWorking(status);
     const progressPct = nodeData.nodeProgress?.progressPercentage;
@@ -126,7 +128,7 @@ function LoopNode({
     React.useLayoutEffect(() => {
         setHeaderLevel(0);
         setHeaderTick((tick) => tick + 1);
-    }, [conditionLabel, maxIterations, status, collapsed, nodeData.iterationCount, id]);
+    }, [conditionLabel, maxIterations, status, collapsed, nodeData.iterationCount, nodeData.maxIterations, id]);
 
     React.useLayoutEffect(() => {
         if (collapsed) updateNodeInternals(id);
@@ -208,7 +210,9 @@ function LoopNode({
                             <NodeStatusBadge status={status} />
                             <Typography variant="caption">
                                 {statusPresentation.label}
-                                {nodeData.iterationCount != null ? ` (${nodeData.iterationCount} iter.)` : ''}
+                                {iterationCountLabel && (
+                                    <> (<span data-testid="loop-iteration-count">{iterationCountLabel}</span>)</>
+                                )}
                             </Typography>
                         </Box>
                     )}
@@ -250,6 +254,14 @@ function LoopNode({
                     <Typography className="loop-member-count">
                         {loopMemberCountLabel(memberCount)}
                     </Typography>
+                    {isWorking && iterationCountLabel && (
+                        <Typography
+                            className="loop-iteration-count"
+                            data-testid="loop-iteration-count"
+                            variant="caption">
+                            {iterationCountLabel}
+                        </Typography>
+                    )}
                     {progressMessage && !isWorking && (
                         <Typography className="loop-progress-message" title={progressMessage}>
                             {progressMessage}
@@ -258,6 +270,14 @@ function LoopNode({
                 </Box>
             ) : (
                 <>
+                    {isWorking && iterationCountLabel && (
+                        <Typography
+                            className="loop-iteration-count"
+                            data-testid="loop-iteration-count"
+                            variant="caption">
+                            {iterationCountLabel}
+                        </Typography>
+                    )}
                     {progressMessage && (
                         <Typography className="loop-progress-message" title={progressMessage}>
                             {progressMessage}
