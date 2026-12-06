@@ -1,7 +1,8 @@
 import { injectable } from "@theia/core/shared/inversify";
 import { IWorkflowRunItem, PageResponse } from "@continuum/core";
-import { requirePathSegment, rsqlComparison } from "../../common/SafeEncoding";
+import { requirePathSegment } from "../../common/SafeEncoding";
 import { readRunsPage } from "../../common/RunsPage";
+import { RunGroup, runGroupFilter } from "../../common/RunGroups";
 import { reply, requireOk, workflowRunsApi } from "./ApiClients";
 
 /** Full workflow run entity including the heavy `data` JSONB column */
@@ -21,12 +22,12 @@ export default class WorkflowRunsService {
         return readRunsPage<string>(response.data);
     }
 
-    async getRunsByWorkflowUri(workflowUri: string, timeFilter?: string, page = 0, size = 50): Promise<PageResponse<IWorkflowRunItem>> {
-        // Build RSQL filter combining workflowUri and optional time range
-        let filter = rsqlComparison("workflowUri", "==", workflowUri);
-        if (timeFilter) {
-            filter = `${filter};${timeFilter}`;
-        }
+    /**
+     * One page of the runs of one group of a workflow (the runs of one schedule, the runs without a schedule, or all
+     * scheduled runs), optionally narrowed by the toolbar's time fragment.
+     */
+    async getRunsByGroup(workflowPath: string, group: RunGroup, timeFilter?: string, page = 0, size = 50): Promise<PageResponse<IWorkflowRunItem>> {
+        const filter = runGroupFilter(workflowPath, group, timeFilter);
         const response = await reply(workflowRunsApi.listWorkflowRuns({ filter, page, size }));
         requireOk(response, 'fetch workflow runs');
         return readRunsPage<IWorkflowRunItem>(response.data);

@@ -34,7 +34,7 @@ export interface WorkflowSchedule {
      */
     'cronExpression': string;
     /**
-     * Schedule name.
+     * Schedule name: the label the client chose when it created the schedule. It does not identify the workflow; see `continuumWorkflowModel.name`.
      */
     'name': string;
     /**

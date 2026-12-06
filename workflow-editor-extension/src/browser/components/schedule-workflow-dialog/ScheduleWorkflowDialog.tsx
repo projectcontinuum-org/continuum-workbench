@@ -23,6 +23,9 @@ import WorkflowScheduleService from '../../service/WorkflowScheduleService';
 import CronBuilder from './CronBuilder';
 import WorkflowPathBreadcrumbs from './WorkflowPathBreadcrumbs';
 import { generateXkcdName } from '../../../common/XkcdNameGenerator';
+import { isValidScheduleLabel } from '../../../common/ScheduleLabel';
+import { buildCreateScheduleRequest } from '../../../common/ScheduleRequest';
+import { schedulesOfWorkflow } from '../../../common/ScheduleOwnership';
 
 interface StyledDialogProps {
     customWidth?: number;
@@ -143,11 +146,8 @@ export default function ScheduleWorkflowDialog({ open, workflowName, workflowVer
     const [submitting, setSubmitting] = React.useState(false);
     const [scheduleName, setScheduleName] = React.useState(() => generateXkcdName());
 
-    // The schedule-name segment of the stored path must be an alphanumeric literal:
-    // strip anything that isn't a letter or digit so user edits can't introduce `/`,
-    // spaces, hyphens, dots or other special characters.
-    const sanitizedScheduleName = React.useMemo(() => scheduleName.replace(/[^A-Za-z0-9]/g, ''), [scheduleName]);
-    const scheduleNameError = sanitizedScheduleName.length === 0;
+    // The label keeps letters and digits only (see ScheduleLabel.ts).
+    const scheduleNameError = !isValidScheduleLabel(scheduleName);
 
     // Manage Schedules tab state
     const [schedules, setSchedules] = React.useState<IWorkflowSchedule[]>([]);
@@ -162,24 +162,9 @@ export default function ScheduleWorkflowDialog({ open, workflowName, workflowVer
     const refreshSchedules = React.useCallback(async () => {
         setLoadingSchedules(true);
         try {
-            // Fetch all owner schedules (no name arg) and filter client-side. The stored name
-            // is now `{workflowName}/{scheduleName}.schedule`; the old exact-match server query
-            // would no longer match. Match the workflow by parsing the path precisely: a naive
-            // `startsWith(workflowName + '/')` would false-positive for workflows `foo` vs `foo/bar`.
-            const all = await scheduleService.listSchedules();
-            const SUFFIX = '.schedule';
-            const filtered = all.filter(s => {
-                if (s.name.endsWith(SUFFIX)) {
-                    const withoutSuffix = s.name.slice(0, -SUFFIX.length);
-                    const lastSlash = withoutSuffix.lastIndexOf('/');
-                    if (lastSlash !== -1 && withoutSuffix.slice(0, lastSlash) === workflowName) {
-                        return true;
-                    }
-                }
-                // Backward compat: pre-existing schedules stored name === workflowName (no suffix).
-                return s.name === workflowName;
-            });
-            setSchedules(filtered);
+            // The API has no "schedules of workflow X" query, so fetch all owner schedules and keep the ones
+            // that run this workflow.
+            setSchedules(schedulesOfWorkflow(await scheduleService.listSchedules(), workflowName));
         } catch (error) {
             console.error(error);
             setSnackbar({ severity: 'error', message: 'Failed to load schedules. Please try again.' });
@@ -256,21 +241,15 @@ export default function ScheduleWorkflowDialog({ open, workflowName, workflowVer
     const handleCreateSubmit = React.useCallback(async () => {
         setSubmitting(true);
         try {
-            await scheduleService.createSchedule({
-                name: `${workflowName}/${sanitizedScheduleName}.schedule`,
-                cronExpression: cronExpression.trim(),
-                timeZone: timeZone ?? undefined,
-                continuumWorkflowModel: {
-                    version: workflowVersion,
-                    // The snapshot name becomes the run's `workflowUri` when the schedule fires,
-                    // so it carries the tree path `{workflowName}/{scheduleName}.schedule`.
-                    // The run tree parses this to nest the run under the workflow → schedule-name node.
-                    name: `${workflowName}/${sanitizedScheduleName}.schedule`,
-                    active: false,
-                    edges,
-                    nodes
-                }
-            });
+            await scheduleService.createSchedule(buildCreateScheduleRequest({
+                workflowPath: workflowName,
+                label: scheduleName,
+                workflowVersion,
+                cronExpression,
+                timeZone,
+                nodes,
+                edges,
+            }));
             setSnackbar({ severity: 'success', message: 'Workflow scheduled successfully.' });
             setMode('builder');
             setCronExpression(DEFAULT_CRON);
@@ -285,7 +264,7 @@ export default function ScheduleWorkflowDialog({ open, workflowName, workflowVer
         } finally {
             setSubmitting(false);
         }
-    }, [scheduleService, cronExpression, timeZone, workflowName, workflowVersion, sanitizedScheduleName, nodes, edges, hasLoadedSchedules, refreshSchedules]);
+    }, [scheduleService, cronExpression, timeZone, workflowName, workflowVersion, scheduleName, nodes, edges, hasLoadedSchedules, refreshSchedules]);
 
     const onTogglePause = React.useCallback(async (schedule: IWorkflowSchedule) => {
         setRowActionInProgress(schedule.scheduleId);
@@ -464,7 +443,7 @@ export default function ScheduleWorkflowDialog({ open, workflowName, workflowVer
                                     error={scheduleNameError}
                                     helperText={scheduleNameError
                                         ? 'Enter a schedule name (letters and digits only)'
-                                        : `Stored as: ${workflowName}/${sanitizedScheduleName}.schedule`}
+                                        : 'Letters and digits only'}
                                     onChange={(e) => setScheduleName(e.target.value)}
                                 />
                             </Box>

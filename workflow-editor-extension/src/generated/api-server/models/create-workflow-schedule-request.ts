@@ -30,7 +30,7 @@ export interface CreateWorkflowScheduleRequest {
      */
     'cronExpression': string;
     /**
-     * Schedule name, unique per owner by convention (not enforced). The workbench uses `<workflow path>/<schedule>.schedule`.
+     * A label chosen by the client, unique per owner by convention (not enforced). It does not identify the workflow: the workflow is `continuumWorkflowModel.name`.
      */
     'name': string;
     /**

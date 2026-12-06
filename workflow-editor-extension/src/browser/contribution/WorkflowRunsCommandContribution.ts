@@ -3,7 +3,8 @@ import { CommandContribution, CommandRegistry, MessageService, URI } from "@thei
 import { OpenerService, ApplicationShell } from "@theia/core/lib/browser";
 import { WorkspaceService } from "@theia/workspace/lib/browser";
 import { CompositeTreeNode } from "@theia/core/lib/browser/tree";
-import { WorkflowNode, WorkflowRunNode, ScheduleNode, splitScheduleUri } from "../tree/workflow-runs/WorkflowRunsTree";
+import { WorkflowNode, WorkflowRunNode, ScheduleNode } from "../tree/workflow-runs/WorkflowRunsTree";
+import { schedulesOfWorkflow } from "../../common/ScheduleOwnership";
 import { WorkflowRunsTreeWidget } from "../tree/workflow-runs/WorkflowRunsTreeWidget";
 import WorkflowRunsWidget from "../widgets/workflow-runs/WorkflowRunsWidget";
 import { WorkflowRunsCommands } from "../command/WorkflowRunsCommands";
@@ -135,20 +136,12 @@ export class WorkflowRunsCommandContribution implements CommandContribution {
         }
     }
 
-    /** Pause (pause=true) or resume (pause=false) every schedule belonging to the selected workflow. */
+    /** Pause (pause=true) or resume (pause=false) every schedule that runs the selected workflow. */
     protected async toggleAllSchedules(pause: boolean): Promise<void> {
         const node = this.getSelectedWorkflowNode();
         if (!node) return;
-        const base = node.workflowUri;
         try {
-            const all = await this.scheduleService.listSchedules();
-            // A schedule belongs to this workflow when its stored name's base matches the
-            // workflow URI (scheduled schedules are stored as `{base}/{name}.schedule`; older
-            // schedules may be stored as just the base).
-            const mine = all.filter(s => {
-                const { base: scheduleBase } = splitScheduleUri(s.name);
-                return scheduleBase === base;
-            });
+            const mine = schedulesOfWorkflow(await this.scheduleService.listSchedules(), node.workflowUri);
             let count = 0;
             for (const s of mine) {
                 if (pause && !s.paused) {
