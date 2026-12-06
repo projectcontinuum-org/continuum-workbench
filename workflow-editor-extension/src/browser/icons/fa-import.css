@@ -13,7 +13,7 @@
     font-size: var(--theia-ui-font-size1);
 }
 
-.continuum-widget.workflow-file-icon.p-TabBar-tabIcon {
+.continuum-widget.workflow-file-icon.lm-TabBar-tabIcon {
     padding: 2px;
     margin-right: 4px;
 }

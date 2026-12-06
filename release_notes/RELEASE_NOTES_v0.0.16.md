@@ -130,6 +130,10 @@ Double-clicking a node in a run reads its output table from `GET /api/v1/data/{w
 
 The node id and output port id for a node-output read are now threaded down from the run viewer (which already holds them: the selected node and the selected port) through `NodeOutputViewer` → `TableOutputView` → `DataService.getNodeData`, instead of being parsed back out of the backend's stored output reference string. The workbench no longer reverse-engineers the backend's storage-path convention to recover facts the caller already has; the generated client is called with the explicit path parameters directly. A stored output value is still shape-checked with `isReadableOutputReference` (`src/common/NodeOutputAddress.ts`) before the request, so an unreadable value (an error text, a malformed reference) still shows "This output has no readable location" rather than making a request that would fail. No backend change; no visible behaviour change for well-formed outputs.
 
+### The node documentation tab shows the node's display name (CONTNM-191)
+
+Opening a node's documentation from the info icon in the Node Explorer now titles the tab `Docs: <display name>` (for example `Docs: Text Normalizer`) instead of the last part of the node's fully-qualified id (`Docs: TextNormalizerNodeModel`). The Node Explorer passes the display name it already shows for the node, also when the tab is reused for a second node in preview mode. The tab's hover caption stays the full node id. When no display name is given, the title shows the whole node id; the id is never cut apart (`src/common/NodeDocsTitle.ts`). No backend change.
+
 ### Workflows carry a format `version` and no client-chosen `id` (CONTNM-191)
 
 The workbench used to compute a workflow id (a SHA-256 of the file path), write it into every `.cwf` file and send it with run, validate and schedule requests. Nothing used it: the server always names a run and a schedule itself. It is gone, and a `version` takes its place, following platform 0.0.23.
@@ -206,6 +210,8 @@ Nothing visible changes: none of this was bound, imported or called.
 | (this branch) | CONTNM-182 | Node output previews are read by the run's workflow id; api-server client regenerated |
 | (this branch) | CONTNM-191 | Thread node id and output id down from the viewer instead of parsing the storage reference |
 | (this branch) | CONTNM-191 | Remove the client-chosen workflow `id` (and the SHA-256 helper); write and send the workflow format `version`; api-server client regenerated |
+| (this branch) | CONTNM-191 | Node documentation tab title uses the node's display name instead of the id's last segment |
+| (this branch) | CONTNM-191 | Double-clicking a preview Node Docs tab pins it again and the preview tab is italic again: the tab selectors use Theia's current `lm-TabBar-*` class names instead of `p-TabBar-*`. The padding rule for the workflow and Node Explorer tab icons (`icons/fa-import.css`) uses the same current class name, so those icons get their padding back. The open options of a docs panel (display name, preview) are built by the pure `src/common/NodeDocsOpen.ts`, so the path from the tree to the tab title is covered by specs |
 | (this branch) | — | Display loop iteration counts from structured runtime fields, not progress-message wording; api-server client regenerated |
 
 ### Loop nodes in the workflow editor and viewer

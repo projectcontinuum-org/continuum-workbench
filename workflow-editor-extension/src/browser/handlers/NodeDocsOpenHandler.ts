@@ -1,9 +1,9 @@
 import { WidgetOpenerOptions, WidgetOpenHandler } from "@theia/core/lib/browser";
 import NodeDocsWidget from "../widgets/node-docs/NodeDocsWidget";
 import { MaybePromise, URI } from "@theia/core";
+import { NodeDocsOpenParams, nodeDocsWidgetParams } from "../../common/NodeDocsOpen";
 
-export interface NodeDocsOpenerOptions extends WidgetOpenerOptions {
-    preview?: boolean;
+export interface NodeDocsOpenerOptions extends WidgetOpenerOptions, NodeDocsOpenParams {
 }
 
 export default class NodeDocsOpenHandler extends WidgetOpenHandler<NodeDocsWidget> {
@@ -21,11 +21,9 @@ export default class NodeDocsOpenHandler extends WidgetOpenHandler<NodeDocsWidge
     }
 
     protected createWidgetOptions(uri: URI, options?: NodeDocsOpenerOptions) {
-        const nodeId = uri.authority || uri.path.toString().replace(/^\//, '');
         return {
             uri,
-            nodeId,
-            preview: options?.preview ?? true,
+            ...nodeDocsWidgetParams({ authority: uri.authority, path: uri.path.toString() }, options),
             ...options
         };
     }
@@ -93,7 +91,7 @@ export default class NodeDocsOpenHandler extends WidgetOpenHandler<NodeDocsWidge
 
         const handler = (event: Event) => {
             const target = event.target as HTMLElement;
-            const tab = target.closest('.p-TabBar-tab');
+            const tab = target.closest('.lm-TabBar-tab');
             if (tab && tab.id === expectedTabId) {
                 event.stopPropagation();
                 widget.pin();

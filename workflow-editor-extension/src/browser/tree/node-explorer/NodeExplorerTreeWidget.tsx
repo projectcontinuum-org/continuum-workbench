@@ -8,6 +8,7 @@ import { NodeExplorerCategoryNode, NodeExplorerLeafNode, NodeExplorerNode } from
 import { Emitter, Event } from '@theia/core/lib/common';
 import { useNodeDragStore } from '../../store/NodeDragStore';
 import { sanitizeSvg } from '../../../common/SvgSanitizer';
+import { NodeDocsOpenParams, nodeDocsOpenParams } from '../../../common/NodeDocsOpen';
 
 export const NODE_EXPLORER_CONTEXT_MENU: string[] = ['node-explorer-context-menu'];
 
@@ -176,7 +177,8 @@ export class NodeExplorerTreeWidget extends TreeWidget {
         const nodeId = node.nodeData.id;
         const uri = new URI(`continuum-node-docs://${nodeId}`);
         this.openerService.getOpener(uri).then(opener => {
-            opener.open(uri);
+            const options: NodeDocsOpenParams = nodeDocsOpenParams(node.name);
+            opener.open(uri, options);
         }).catch(err => {
             console.error('[NodeExplorerTreeWidget] Failed to open node documentation:', err);
         });
