@@ -93,14 +93,15 @@ export class WorkflowRunsCommandContribution implements CommandContribution {
     }
 
     /**
-     * Build a workspace-scheme URI for a run-tree `workflowUri`, which is stored as a scheme-less
-     * path (the workflow's `name` = `this._uri.path.toString()`). `new URI(path)` would parse the
-     * first segment as the scheme, so we prepend the workspace root's scheme (or `file`).
+     * Build a workspace-scheme URI for a run-tree `workflowUri`, which is stored as a scheme-less path
+     * (the workflow's `name`). The URI is assembled from the scheme and the path instead of parsing the
+     * name: parsing would read a colon in the first segment (`a:b/c.cwf`) as a scheme. The scheme is the
+     * workspace root's (or `file`).
      */
     protected async toFileUri(workflowUri: string): Promise<URI> {
         const roots = await this.workspaceService.roots;
         const scheme = roots[0]?.resource.scheme ?? 'file';
-        return new URI(workflowUri).withScheme(scheme);
+        return new URI().withScheme(scheme).withPath(workflowUri);
     }
 
     protected async openInEditor(): Promise<void> {
