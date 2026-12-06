@@ -74,7 +74,7 @@ export const WorkflowRunsApiAxiosParamCreator = function (configuration?: Config
         /**
          *  Pages through the distinct `workflowUri` values (workflow file paths) of the caller\'s runs, sorted alphabetically. The workbench builds the first level of its run history tree from this. With a `filter` the distinct set is computed over every matching run. Read-only.
          * @summary List the distinct workflow files the caller has runs of
-         * @param {string} [filter] RSQL filter over the run fields &#x60;workflowId&#x60;, &#x60;workflowUri&#x60;, &#x60;status&#x60;, &#x60;scheduleId&#x60;, &#x60;progressPercentage&#x60;, &#x60;createdAt&#x60; and &#x60;updatedAt&#x60; (&#x60;;&#x60; &#x3D; and, &#x60;,&#x60; &#x3D; or; dates ISO-8601). Always narrowed to the caller\&#39;s own runs.
+         * @param {string} [filter] RSQL filter over the run fields &#x60;workflowId&#x60;, &#x60;workflowUri&#x60;, &#x60;status&#x60;, &#x60;scheduleId&#x60;, &#x60;progressPercentage&#x60;, &#x60;createdAt&#x60; and &#x60;updatedAt&#x60; (&#x60;;&#x60; &#x3D; and, &#x60;,&#x60; &#x3D; or; dates ISO-8601). Always narrowed to the caller\&#39;s own runs. &#x60;scheduleId&#x60; is a UUID: &#x60;scheduleId&#x3D;&#x3D;&lt;uuid&gt;&#x60; selects the runs of one schedule, &#x60;scheduleId&#x3D;isnotnull&#x3D;true&#x60; all scheduled runs and &#x60;scheduleId&#x3D;isnull&#x3D;true&#x60; the runs started directly or whose schedule was deleted (deleting a schedule clears the link on its runs). &#x60;scheduleId&#x3D;&#x3D;null&#x60; is a 400: null is not a UUID.
          * @param {number} [page] Zero-based page number.
          * @param {number} [size] Page size.
          * @param {*} [options] Override http request option.
@@ -122,7 +122,7 @@ export const WorkflowRunsApiAxiosParamCreator = function (configuration?: Config
         /**
          *  Pages through the caller\'s runs from the database, newest first, without their snapshot and outputs (use `GET /api/v1/workflow-runs/{workflowId}` for one run in full). Used by the workbench\'s run history.  The page is Spring Data\'s `PagedModel`: `content` plus `page.size`, `page.number`, `page.totalElements` and `page.totalPages`. Read-only.
          * @summary List the caller\'s workflow runs, newest first
-         * @param {string} [filter] RSQL filter over the run fields &#x60;workflowId&#x60;, &#x60;workflowUri&#x60;, &#x60;status&#x60;, &#x60;scheduleId&#x60;, &#x60;progressPercentage&#x60;, &#x60;createdAt&#x60; and &#x60;updatedAt&#x60; (&#x60;;&#x60; &#x3D; and, &#x60;,&#x60; &#x3D; or; dates ISO-8601). Always narrowed to the caller\&#39;s own runs.
+         * @param {string} [filter] RSQL filter over the run fields &#x60;workflowId&#x60;, &#x60;workflowUri&#x60;, &#x60;status&#x60;, &#x60;scheduleId&#x60;, &#x60;progressPercentage&#x60;, &#x60;createdAt&#x60; and &#x60;updatedAt&#x60; (&#x60;;&#x60; &#x3D; and, &#x60;,&#x60; &#x3D; or; dates ISO-8601). Always narrowed to the caller\&#39;s own runs. &#x60;scheduleId&#x60; is a UUID: &#x60;scheduleId&#x3D;&#x3D;&lt;uuid&gt;&#x60; selects the runs of one schedule, &#x60;scheduleId&#x3D;isnotnull&#x3D;true&#x60; all scheduled runs and &#x60;scheduleId&#x3D;isnull&#x3D;true&#x60; the runs started directly or whose schedule was deleted (deleting a schedule clears the link on its runs). &#x60;scheduleId&#x3D;&#x3D;null&#x60; is a 400: null is not a UUID.
          * @param {number} [page] Zero-based page number.
          * @param {number} [size] Page size (runs per page).
          * @param {string} [sort] Additional RSQL sort (&#x60;field,asc|desc&#x60;, &#x60;;&#x60;-separated) applied on top of the default &#x60;createdAt&#x60; descending order.
@@ -197,7 +197,7 @@ export const WorkflowRunsApiFp = function(configuration?: Configuration) {
         /**
          *  Pages through the distinct `workflowUri` values (workflow file paths) of the caller\'s runs, sorted alphabetically. The workbench builds the first level of its run history tree from this. With a `filter` the distinct set is computed over every matching run. Read-only.
          * @summary List the distinct workflow files the caller has runs of
-         * @param {string} [filter] RSQL filter over the run fields &#x60;workflowId&#x60;, &#x60;workflowUri&#x60;, &#x60;status&#x60;, &#x60;scheduleId&#x60;, &#x60;progressPercentage&#x60;, &#x60;createdAt&#x60; and &#x60;updatedAt&#x60; (&#x60;;&#x60; &#x3D; and, &#x60;,&#x60; &#x3D; or; dates ISO-8601). Always narrowed to the caller\&#39;s own runs.
+         * @param {string} [filter] RSQL filter over the run fields &#x60;workflowId&#x60;, &#x60;workflowUri&#x60;, &#x60;status&#x60;, &#x60;scheduleId&#x60;, &#x60;progressPercentage&#x60;, &#x60;createdAt&#x60; and &#x60;updatedAt&#x60; (&#x60;;&#x60; &#x3D; and, &#x60;,&#x60; &#x3D; or; dates ISO-8601). Always narrowed to the caller\&#39;s own runs. &#x60;scheduleId&#x60; is a UUID: &#x60;scheduleId&#x3D;&#x3D;&lt;uuid&gt;&#x60; selects the runs of one schedule, &#x60;scheduleId&#x3D;isnotnull&#x3D;true&#x60; all scheduled runs and &#x60;scheduleId&#x3D;isnull&#x3D;true&#x60; the runs started directly or whose schedule was deleted (deleting a schedule clears the link on its runs). &#x60;scheduleId&#x3D;&#x3D;null&#x60; is a 400: null is not a UUID.
          * @param {number} [page] Zero-based page number.
          * @param {number} [size] Page size.
          * @param {*} [options] Override http request option.
@@ -212,7 +212,7 @@ export const WorkflowRunsApiFp = function(configuration?: Configuration) {
         /**
          *  Pages through the caller\'s runs from the database, newest first, without their snapshot and outputs (use `GET /api/v1/workflow-runs/{workflowId}` for one run in full). Used by the workbench\'s run history.  The page is Spring Data\'s `PagedModel`: `content` plus `page.size`, `page.number`, `page.totalElements` and `page.totalPages`. Read-only.
          * @summary List the caller\'s workflow runs, newest first
-         * @param {string} [filter] RSQL filter over the run fields &#x60;workflowId&#x60;, &#x60;workflowUri&#x60;, &#x60;status&#x60;, &#x60;scheduleId&#x60;, &#x60;progressPercentage&#x60;, &#x60;createdAt&#x60; and &#x60;updatedAt&#x60; (&#x60;;&#x60; &#x3D; and, &#x60;,&#x60; &#x3D; or; dates ISO-8601). Always narrowed to the caller\&#39;s own runs.
+         * @param {string} [filter] RSQL filter over the run fields &#x60;workflowId&#x60;, &#x60;workflowUri&#x60;, &#x60;status&#x60;, &#x60;scheduleId&#x60;, &#x60;progressPercentage&#x60;, &#x60;createdAt&#x60; and &#x60;updatedAt&#x60; (&#x60;;&#x60; &#x3D; and, &#x60;,&#x60; &#x3D; or; dates ISO-8601). Always narrowed to the caller\&#39;s own runs. &#x60;scheduleId&#x60; is a UUID: &#x60;scheduleId&#x3D;&#x3D;&lt;uuid&gt;&#x60; selects the runs of one schedule, &#x60;scheduleId&#x3D;isnotnull&#x3D;true&#x60; all scheduled runs and &#x60;scheduleId&#x3D;isnull&#x3D;true&#x60; the runs started directly or whose schedule was deleted (deleting a schedule clears the link on its runs). &#x60;scheduleId&#x3D;&#x3D;null&#x60; is a 400: null is not a UUID.
          * @param {number} [page] Zero-based page number.
          * @param {number} [size] Page size (runs per page).
          * @param {string} [sort] Additional RSQL sort (&#x60;field,asc|desc&#x60;, &#x60;;&#x60;-separated) applied on top of the default &#x60;createdAt&#x60; descending order.
@@ -282,7 +282,7 @@ export interface WorkflowRunsApiGetWorkflowRunRequest {
  */
 export interface WorkflowRunsApiListRunWorkflowUrisRequest {
     /**
-     * RSQL filter over the run fields &#x60;workflowId&#x60;, &#x60;workflowUri&#x60;, &#x60;status&#x60;, &#x60;scheduleId&#x60;, &#x60;progressPercentage&#x60;, &#x60;createdAt&#x60; and &#x60;updatedAt&#x60; (&#x60;;&#x60; &#x3D; and, &#x60;,&#x60; &#x3D; or; dates ISO-8601). Always narrowed to the caller\&#39;s own runs.
+     * RSQL filter over the run fields &#x60;workflowId&#x60;, &#x60;workflowUri&#x60;, &#x60;status&#x60;, &#x60;scheduleId&#x60;, &#x60;progressPercentage&#x60;, &#x60;createdAt&#x60; and &#x60;updatedAt&#x60; (&#x60;;&#x60; &#x3D; and, &#x60;,&#x60; &#x3D; or; dates ISO-8601). Always narrowed to the caller\&#39;s own runs. &#x60;scheduleId&#x60; is a UUID: &#x60;scheduleId&#x3D;&#x3D;&lt;uuid&gt;&#x60; selects the runs of one schedule, &#x60;scheduleId&#x3D;isnotnull&#x3D;true&#x60; all scheduled runs and &#x60;scheduleId&#x3D;isnull&#x3D;true&#x60; the runs started directly or whose schedule was deleted (deleting a schedule clears the link on its runs). &#x60;scheduleId&#x3D;&#x3D;null&#x60; is a 400: null is not a UUID.
      */
     readonly filter?: string
 
@@ -302,7 +302,7 @@ export interface WorkflowRunsApiListRunWorkflowUrisRequest {
  */
 export interface WorkflowRunsApiListWorkflowRunsRequest {
     /**
-     * RSQL filter over the run fields &#x60;workflowId&#x60;, &#x60;workflowUri&#x60;, &#x60;status&#x60;, &#x60;scheduleId&#x60;, &#x60;progressPercentage&#x60;, &#x60;createdAt&#x60; and &#x60;updatedAt&#x60; (&#x60;;&#x60; &#x3D; and, &#x60;,&#x60; &#x3D; or; dates ISO-8601). Always narrowed to the caller\&#39;s own runs.
+     * RSQL filter over the run fields &#x60;workflowId&#x60;, &#x60;workflowUri&#x60;, &#x60;status&#x60;, &#x60;scheduleId&#x60;, &#x60;progressPercentage&#x60;, &#x60;createdAt&#x60; and &#x60;updatedAt&#x60; (&#x60;;&#x60; &#x3D; and, &#x60;,&#x60; &#x3D; or; dates ISO-8601). Always narrowed to the caller\&#39;s own runs. &#x60;scheduleId&#x60; is a UUID: &#x60;scheduleId&#x3D;&#x3D;&lt;uuid&gt;&#x60; selects the runs of one schedule, &#x60;scheduleId&#x3D;isnotnull&#x3D;true&#x60; all scheduled runs and &#x60;scheduleId&#x3D;isnull&#x3D;true&#x60; the runs started directly or whose schedule was deleted (deleting a schedule clears the link on its runs). &#x60;scheduleId&#x3D;&#x3D;null&#x60; is a 400: null is not a UUID.
      */
     readonly filter?: string
 

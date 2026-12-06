@@ -4,34 +4,10 @@ import { SelectableTreeNode } from '@theia/core/lib/browser/tree/tree-selection'
 import { injectable, inject } from '@theia/core/shared/inversify';
 import { IWorkflowRunItem } from '@continuum/core';
 import WorkflowRunsService from '../../service/WorkflowRunsService';
-
-/** Suffix marking a run whose `workflowUri` carries a schedule path (`<base>/<scheduleName>.schedule`). */
-export const SCHEDULE_SUFFIX = '.schedule';
-/** Display name of the synthetic schedule node that holds manual (unscheduled) runs. */
-export const MANUAL_SCHEDULE_NAME = '(manual)';
-
-/**
- * Split a run's `workflowUri` into its base workflow path and the schedule name, if any.
- *
- * Scheduled runs store `workflowUri = {workflowName}/{scheduleName}.schedule` (the schedule's
- * snapshot name carries the tree path). Manual runs store the plain workflow name with no
- * `.schedule` suffix, so they resolve to `scheduleName === null`.
- *
- * The base is everything before the last `/` once the suffix is stripped — the same parse the
- * Manage Schedules tab uses to filter, so the two views agree on what belongs to a workflow.
- */
-export function splitScheduleUri(uri: string): { base: string; scheduleName: string | null } {
-    if (uri.endsWith(SCHEDULE_SUFFIX)) {
-        const withoutSuffix = uri.slice(0, -SCHEDULE_SUFFIX.length);
-        const lastSlash = withoutSuffix.lastIndexOf('/');
-        if (lastSlash !== -1) {
-            return { base: withoutSuffix.slice(0, lastSlash), scheduleName: withoutSuffix.slice(lastSlash + 1) };
-        }
-        // A `.schedule` URI with no `/` is malformed; treat it as a manual run of itself.
-        return { base: uri, scheduleName: null };
-    }
-    return { base: uri, scheduleName: null };
-}
+import WorkflowScheduleService from '../../service/WorkflowScheduleService';
+import { RunGroup, runGroupKey, runGroupLabel } from '../../../common/RunGroups';
+import { loadRunGroups, RunGroupsResult } from '../../../common/RunGroupLoading';
+import { appendPage } from '../../../common/PageAppend';
 
 /**
  * Folder node representing a directory in the workflow URI path.
@@ -48,17 +24,13 @@ export namespace FolderNode {
 }
 
 /**
- * Workflow node representing a distinct base workflow (by URI). Its `sourceUris` are every
- * distinct run URI that normalizes to `workflowUri` — the base itself (manual runs) plus one
- * `<base>/<scheduleName>.schedule` URI per schedule. Expandable — children are `ScheduleNode`s
- * loaded lazily from the API.
+ * Workflow node representing a distinct workflow (by the `workflowUri` its runs carry). Expandable — children are
+ * `ScheduleNode`s (one per run group) loaded lazily from the API.
  */
 export interface WorkflowNode extends ExpandableTreeNode, SelectableTreeNode {
     nodeType: 'workflow';
-    /** The base workflow URI (manual runs' URI, with any `/<scheduleName>.schedule` stripped). */
+    /** The workflow's path, as stored on its runs. */
     workflowUri: string;
-    /** Every distinct run URI that belongs to this workflow: the base plus one per schedule. */
-    sourceUris: string[];
 }
 
 export namespace WorkflowNode {
@@ -68,18 +40,14 @@ export namespace WorkflowNode {
 }
 
 /**
- * Schedule node sitting between a `WorkflowNode` and its `WorkflowRunNode`s. Named for the
- * schedule (e.g. `GreenOtter37`) or `(manual)` for unscheduled runs. Children are run instances
- * pre-populated from a page-0 fetch of `sourceUri`; a trailing `LoadMoreNode` paginates further.
+ * Group node sitting between a `WorkflowNode` and its `WorkflowRunNode`s: the runs of one schedule (named for the
+ * schedule, e.g. `GreenOtter37`) or the runs without a schedule. Children are run instances pre-populated from a
+ * page-0 fetch of the group; a trailing `LoadMoreNode` paginates further.
  */
 export interface ScheduleNode extends ExpandableTreeNode, SelectableTreeNode {
     nodeType: 'schedule';
-    /** The schedule's display name, or `(manual)`. */
-    scheduleName: string;
-    /** The full run URI this schedule's runs come from. */
-    sourceUri: string;
-    /** True for the synthetic `(manual)` node. */
-    isManual: boolean;
+    /** Which runs this node holds; the group selects them in the API query. */
+    group: RunGroup;
 }
 
 export namespace ScheduleNode {
@@ -111,7 +79,6 @@ export interface LoadMoreNode extends SelectableTreeNode {
     nextPage: number;
     pageSize: number;
     loadType: 'workflows' | 'runs';
-    workflowUri?: string;
 }
 
 export namespace LoadMoreNode {
@@ -165,6 +132,9 @@ export class WorkflowRunsTree extends TreeImpl {
     @inject(WorkflowRunsService)
     protected readonly workflowRunsService!: WorkflowRunsService;
 
+    @inject(WorkflowScheduleService)
+    protected readonly workflowScheduleService!: WorkflowScheduleService;
+
     /** RSQL time filter fragment, set by the widget toolbar */
     public timeFilter: string | undefined;
 
@@ -198,10 +168,8 @@ export class WorkflowRunsTree extends TreeImpl {
     }
 
     /**
-     * Load distinct workflow URIs and build a folder tree of base workflows.
-     * Distinct run URIs are normalized by stripping `/<scheduleName>.schedule` so all of a
-     * workflow's runs (manual + per-schedule) collapse to one workflow node, which carries the
-     * full list of source URIs to fetch when expanded.
+     * Load distinct workflow URIs and build a folder tree of workflows. A workflow's manual and scheduled runs
+     * carry the same `workflowUri`, so each distinct URI is one workflow node.
      */
     async loadWorkflowTree(root: CompositeTreeNode, page: number): Promise<TreeNode[]> {
         try {
@@ -209,21 +177,8 @@ export class WorkflowRunsTree extends TreeImpl {
                 this.timeFilter, page, this.pageSize
             );
 
-            // Group every distinct run URI by its base workflow. base -> list of full source URIs.
-            const baseToSourceUris = new Map<string, string[]>();
-            for (const uri of result.content) {
-                const { base } = splitScheduleUri(uri);
-                let list = baseToSourceUris.get(base);
-                if (!list) {
-                    list = [];
-                    baseToSourceUris.set(base, list);
-                }
-                list.push(uri);
-            }
-
-            // Build a trie from the base workflow paths only (one node per base).
-            const trie = this.buildPathTrie([...baseToSourceUris.keys()]);
-            const nodes: TreeNode[] = this.trieToTreeNodes(trie, root, baseToSourceUris);
+            const trie = this.buildPathTrie(result.content);
+            const nodes: TreeNode[] = this.trieToTreeNodes(trie, root);
 
             if (page + 1 < result.totalPages) {
                 nodes.push(this.toLoadMoreNode(root, page + 1, 'workflows'));
@@ -236,80 +191,76 @@ export class WorkflowRunsTree extends TreeImpl {
     }
 
     /**
-     * Load the schedule tier for a workflow node. Fetches page 0 of every source URI belonging
-     * to the workflow (the base for manual runs, plus one `<base>/<name>.schedule` per schedule),
-     * then groups the runs under one `ScheduleNode` per schedule name plus a `(manual)` node.
+     * Load the group tier of a workflow node: one `ScheduleNode` per run group that has runs (see
+     * `loadRunGroups` for the rules), each with its first page of runs and a trailing "Load more" when more exist.
      */
     async loadSchedules(parent: WorkflowNode): Promise<TreeNode[]> {
+        let result: RunGroupsResult<IWorkflowRunItem>;
         try {
-            // Fetch page 0 for each source URI; remember per-URI page count for "Load more".
-            const perUri: { uri: string; runs: IWorkflowRunItem[]; totalPages: number }[] = [];
-            for (const uri of parent.sourceUris) {
-                const result = await this.workflowRunsService.getRunsByWorkflowUri(
-                    uri, this.timeFilter, 0, this.pageSize
-                );
-                perUri.push({ uri, runs: result.content, totalPages: result.totalPages });
-            }
-
-            // Group runs by schedule name. Each schedule name maps 1:1 to one source URI.
-            const groups = new Map<string, { uri: string; runs: IWorkflowRunItem[]; totalPages: number; isManual: boolean }>();
-            for (const { uri, runs, totalPages } of perUri) {
-                const { scheduleName } = splitScheduleUri(uri);
-                const key = scheduleName ?? MANUAL_SCHEDULE_NAME;
-                const existing = groups.get(key);
-                if (existing) {
-                    existing.runs.push(...runs);
-                } else {
-                    groups.set(key, { uri, runs, totalPages, isManual: scheduleName === null });
-                }
-            }
-
-            const scheduleNodes: TreeNode[] = [];
-            for (const [name, g] of groups) {
-                const scheduleNode = this.toScheduleNode(name, g.uri, g.isManual, parent);
-                const children: TreeNode[] = g.runs.map(run => this.toRunNode(run, scheduleNode));
-                if (1 < g.totalPages) {
-                    children.push(this.toLoadMoreNode(scheduleNode, 1, 'runs', g.uri));
-                }
-                (scheduleNode as any).children = children;
-                for (const child of children) {
-                    (child as any).parent = scheduleNode;
-                }
-                scheduleNodes.push(scheduleNode);
-            }
-            return scheduleNodes;
+            result = await loadRunGroups<IWorkflowRunItem>({
+                listSchedules: () => this.workflowScheduleService.listSchedules(),
+                listRuns: (group, page) => this.workflowRunsService.getRunsByGroup(
+                    parent.workflowUri, group, this.timeFilter, page, this.pageSize
+                ),
+            }, parent.workflowUri);
         } catch (error) {
-            console.error('[WorkflowRunsTree] Failed to load schedules for:', parent.workflowUri, error);
+            console.error('[WorkflowRunsTree] Failed to load run groups for:', parent.workflowUri, error);
             return [];
         }
+        if (result.scheduleListError !== undefined) {
+            console.error('[WorkflowRunsTree] Failed to list schedules for:', parent.workflowUri, result.scheduleListError);
+        }
+        for (const { group, error } of result.groupErrors) {
+            console.error('[WorkflowRunsTree] Failed to load runs of', runGroupLabel(group), 'for:', parent.workflowUri, error);
+        }
+
+        return result.groups.map(({ group, runs, hasMore }) => {
+            const scheduleNode = this.toScheduleNode(group, parent);
+            const children: TreeNode[] = runs.map(run => this.toRunNode(run, scheduleNode));
+            if (hasMore) {
+                children.push(this.toLoadMoreNode(scheduleNode, 1, 'runs'));
+            }
+            (scheduleNode as any).children = children;
+            return scheduleNode;
+        });
     }
 
     /**
-     * Fetch one page of runs for a single source URI. Returns run nodes plus a trailing
-     * `LoadMoreNode` when more pages remain. Used by "Load more" inside a `ScheduleNode`.
-     * Nodes are parented to the owning `ScheduleNode` so ids stay unique per schedule.
+     * Fetch one page of runs of a group. Returns run nodes plus a trailing `LoadMoreNode` when more pages remain.
+     * Used by "Load more" inside a `ScheduleNode`. Nodes are parented to the owning `ScheduleNode` so ids stay
+     * unique per group. The workflow is the group node's parent `WorkflowNode`.
      */
     async loadScheduleRuns(parent: ScheduleNode, page: number): Promise<TreeNode[]> {
-        const uri = parent.sourceUri;
+        const workflow = parent.parent;
+        if (!WorkflowNode.is(workflow)) {
+            console.error('[WorkflowRunsTree] Run group without a workflow node:', parent.id);
+            return [];
+        }
         try {
-            const result = await this.workflowRunsService.getRunsByWorkflowUri(
-                uri, this.timeFilter, page, this.pageSize
+            const result = await this.workflowRunsService.getRunsByGroup(
+                workflow.workflowUri, parent.group, this.timeFilter, page, this.pageSize
             );
             const nodes: TreeNode[] = result.content.map(run => this.toRunNode(run, parent));
             if (page + 1 < result.totalPages) {
-                nodes.push(this.toLoadMoreNode(parent, page + 1, 'runs', uri));
+                nodes.push(this.toLoadMoreNode(parent, page + 1, 'runs'));
             }
             return nodes;
         } catch (error) {
-            console.error('[WorkflowRunsTree] Failed to load runs for:', uri, error);
+            console.error('[WorkflowRunsTree] Failed to load runs for:', workflow.workflowUri, runGroupLabel(parent.group), error);
             return [];
         }
     }
 
     /**
      * Handle "Load more" click — append next page to parent's children.
-     * For 'workflows', new base URIs are merged into the existing folder tree.
-     * For 'runs', the next page of a single schedule's source URI is appended to its ScheduleNode.
+     * For 'workflows', new workflows are merged into the existing folder tree.
+     * For 'runs', the next page of a single group is appended to its ScheduleNode.
+     *
+     * The new children go through `setChildren`, not a direct assignment to `parent.children`: the tree widget walks
+     * rows through each node's `nextSibling` link, and `setChildren` is what links the new nodes (and drops the old
+     * "Load more" row from the previous last node) and registers them with the tree before it announces the change.
+     * Assigning `children` and firing a change left the view on the old rows, so the click did nothing visible and
+     * the next click asked for the same page again.
      */
     async loadMore(loadMoreNode: LoadMoreNode): Promise<void> {
         const parent = loadMoreNode.parent;
@@ -319,17 +270,10 @@ export class WorkflowRunsTree extends TreeImpl {
             const newNodes = await this.loadWorkflowTree(parent, loadMoreNode.nextPage);
             // Merge: remove old LoadMoreNode, add new nodes (which may include a new LoadMoreNode)
             const existing = parent.children.filter(c => c.id !== loadMoreNode.id);
-            const merged = this.mergeFolderChildren(existing, newNodes, parent);
-            (parent as any).children = merged;
-            this.fireChanged();
+            await this.setChildren(parent, this.mergeFolderChildren(existing, newNodes, parent));
         } else if (loadMoreNode.loadType === 'runs' && ScheduleNode.is(parent)) {
             const newNodes = await this.loadScheduleRuns(parent, loadMoreNode.nextPage);
-            const children = [...parent.children.filter(c => c.id !== loadMoreNode.id), ...newNodes];
-            (parent as any).children = children;
-            for (const child of newNodes) {
-                (child as any).parent = parent;
-            }
-            this.fireChanged();
+            await this.setChildren(parent, appendPage(parent.children, loadMoreNode.id, newNodes));
         }
     }
 
@@ -365,8 +309,8 @@ export class WorkflowRunsTree extends TreeImpl {
     }
 
     /**
-     * Build a path trie from a list of (base) workflow URIs.
-     * Each URI is split into path segments; the leaf holds the full base URI.
+     * Build a path trie from a list of workflow URIs.
+     * Each URI is split into path segments; the leaf holds the full URI.
      */
     protected buildPathTrie(uris: string[]): PathTrieNode {
         const root: PathTrieNode = { segment: '', children: new Map() };
@@ -396,13 +340,12 @@ export class WorkflowRunsTree extends TreeImpl {
      */
     protected trieToTreeNodes(
         trie: PathTrieNode,
-        parent: CompositeTreeNode,
-        baseToSourceUris: Map<string, string[]>
+        parent: CompositeTreeNode
     ): TreeNode[] {
         const nodes: TreeNode[] = [];
 
         for (const [, child] of trie.children) {
-            const node = this.trieNodeToTreeNode(child, parent, '', baseToSourceUris);
+            const node = this.trieNodeToTreeNode(child, parent, '');
             nodes.push(node);
         }
 
@@ -412,26 +355,14 @@ export class WorkflowRunsTree extends TreeImpl {
     protected trieNodeToTreeNode(
         trieNode: PathTrieNode,
         parent: CompositeTreeNode,
-        pathPrefix: string,
-        baseToSourceUris: Map<string, string[]>
+        pathPrefix: string
     ): TreeNode {
         const fullPath = pathPrefix ? `${pathPrefix}/${trieNode.segment}` : trieNode.segment;
 
-        // If this is a workflow leaf (has a base URI), create a WorkflowNode carrying source URIs
+        // A trie node that holds a workflow URI becomes a WorkflowNode. A URI can also be a prefix of other URIs
+        // (a file and a folder of the same name); the workflow node wins.
         if (trieNode.workflowUri) {
-            // It could also have folder children if there are files AND subfolders
-            // at the same level, but typically a workflow URI is a leaf.
-            if (trieNode.children.size === 0) {
-                return this.toWorkflowNode(
-                    trieNode.workflowUri, trieNode.segment, parent,
-                    baseToSourceUris.get(trieNode.workflowUri) ?? [trieNode.workflowUri]
-                );
-            }
-            // Rare case: a URI that is also a prefix of other URIs
-            return this.toWorkflowNode(
-                trieNode.workflowUri, trieNode.segment, parent,
-                baseToSourceUris.get(trieNode.workflowUri) ?? [trieNode.workflowUri]
-            );
+            return this.toWorkflowNode(trieNode.workflowUri, trieNode.segment, parent);
         }
 
         // Collapse single-child folder chains:
@@ -441,7 +372,7 @@ export class WorkflowRunsTree extends TreeImpl {
             const [, onlyChild] = [...trieNode.children.entries()][0];
             if (!onlyChild.workflowUri || onlyChild.children.size > 0) {
                 // Collapse: pass the accumulated path prefix forward
-                return this.trieNodeToTreeNode(onlyChild, parent, fullPath, baseToSourceUris);
+                return this.trieNodeToTreeNode(onlyChild, parent, fullPath);
             }
         }
 
@@ -460,14 +391,14 @@ export class WorkflowRunsTree extends TreeImpl {
         // Recursively build child nodes
         const children: TreeNode[] = [];
         for (const [, child] of trieNode.children) {
-            children.push(this.trieNodeToTreeNode(child, folderNode, '', baseToSourceUris));
+            children.push(this.trieNodeToTreeNode(child, folderNode, ''));
         }
         (folderNode as any).children = children;
 
         return folderNode;
     }
 
-    protected toWorkflowNode(uri: string, displayName: string, parent: CompositeTreeNode, sourceUris: string[]): WorkflowNode {
+    protected toWorkflowNode(uri: string, displayName: string, parent: CompositeTreeNode): WorkflowNode {
         // Remove file extension from display name
         const name = displayName.replace(/\.[^.]+$/, '');
         return {
@@ -477,23 +408,21 @@ export class WorkflowRunsTree extends TreeImpl {
             visible: true,
             nodeType: 'workflow',
             workflowUri: uri,
-            sourceUris,
             expanded: false,
             selected: false,
             children: []
         };
     }
 
-    protected toScheduleNode(scheduleName: string, sourceUri: string, isManual: boolean, parent: WorkflowNode): ScheduleNode {
+    /** The id uses the group key (the schedule id), never the label, so equal labels stay distinct nodes. */
+    protected toScheduleNode(group: RunGroup, parent: WorkflowNode): ScheduleNode {
         return {
-            id: `schedule:${parent.workflowUri}:${scheduleName}`,
-            name: scheduleName,
+            id: `schedule:${parent.workflowUri}:${runGroupKey(group)}`,
+            name: runGroupLabel(group),
             parent,
             visible: true,
             nodeType: 'schedule',
-            scheduleName,
-            sourceUri,
-            isManual,
+            group,
             expanded: false,
             selected: false,
             children: []
@@ -516,8 +445,7 @@ export class WorkflowRunsTree extends TreeImpl {
     protected toLoadMoreNode(
         parent: CompositeTreeNode,
         nextPage: number,
-        loadType: 'workflows' | 'runs',
-        workflowUri?: string
+        loadType: 'workflows' | 'runs'
     ): LoadMoreNode {
         return {
             id: `load-more:${parent?.id ?? 'unknown'}:${nextPage}`,
@@ -529,8 +457,7 @@ export class WorkflowRunsTree extends TreeImpl {
             parentNodeId: parent?.id ?? '',
             nextPage,
             pageSize: this.pageSize,
-            loadType,
-            workflowUri
+            loadType
         };
     }
 

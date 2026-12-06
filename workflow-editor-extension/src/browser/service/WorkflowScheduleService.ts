@@ -4,11 +4,15 @@ import type { WorkflowSchedule } from "../../generated/api-server";
 import { requirePathSegment } from "../../common/SafeEncoding";
 import { NO_CONTENT_REQUEST_OPTIONS, reply, requireOk, workflowSchedulesApi } from "./ApiClients";
 
-/** The workbench shows only the schedule's own fields; the spec's `timeZone` is null for UTC, the workbench's is unset. */
+/**
+ * The workbench shows the schedule's own fields plus the path of the workflow it runs (the snapshot's `name`); the
+ * spec's `timeZone` is null for UTC, the workbench's is unset.
+ */
 function toSchedule(schedule: WorkflowSchedule): IWorkflowSchedule {
     return {
         scheduleId: schedule.scheduleId,
         name: schedule.name,
+        workflowName: schedule.continuumWorkflowModel.name,
         ownedBy: schedule.ownedBy,
         cronExpression: schedule.cronExpression,
         timeZone: schedule.timeZone ?? undefined,
