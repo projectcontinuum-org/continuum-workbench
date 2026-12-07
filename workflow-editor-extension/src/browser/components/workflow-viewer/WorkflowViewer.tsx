@@ -29,6 +29,7 @@ import {
 } from '../../../common/LoopTopology';
 import { LOOP_COLLAPSED_HEIGHT, loopCollapsedWidth } from '../../../common/LoopPresentation';
 import { loopDisplaySize } from '../../../common/LoopCanvasOperations';
+import { isTerminalStatus } from '../../../common/AwaitFinalStatus';
 
 hourglass.register();
 
@@ -38,8 +39,6 @@ const edgeTypes = {
 const defaultEdgeOptions = {
     type: "BaseEdge"
 };
-
-const TERMINAL_STATUSES: ReadonlySet<string> = new Set(['FINISHED', 'FAILED', 'CANCELLED', 'TERMINATED']);
 
 export interface WorkflowViewerProps {
     /** Workflow id of the run being viewed: node outputs are read under it. */
@@ -116,7 +115,7 @@ export default function WorkflowViewer({ workflowId, workflowSnapshot, execution
         setSelectedNodeId(nodeToOutputsMap[clickedNode.id] ? clickedNode.id : null);
     }, [setSelectedNodeId, nodeToOutputsMap]);
 
-    const isTerminal = !!executionStatus && TERMINAL_STATUSES.has(executionStatus);
+    const isTerminal = isTerminalStatus(executionStatus);
 
     return (
         <Box

@@ -12,8 +12,12 @@ import ExecutionService, { IExecutionMessage, WatchEventHandler } from "../../se
 import WorkflowService from "../../service/WorkflowService";
 import { Disposable } from "@theia/core/shared/vscode-languageserver-protocol";
 import WorkflowRunsService from "../../service/WorkflowRunsService";
+import { awaitFinalStatus, isReadbackSettled, ReadbackContext, readbackOutcome } from "../../../common/AwaitFinalStatus";
+import { failureToastText } from "../../../common/FailureToast";
 
-export const TERMINAL_STATUSES: ReadonlySet<string> = new Set(['FINISHED', 'FAILED', 'CANCELLED', 'TERMINATED']);
+/** After a terminate request: how often, and for how long, the run record is read for a final status. */
+const TERMINATE_READBACK_INTERVAL_MS = 2000;
+const TERMINATE_READBACK_TIMEOUT_MS = 30000;
 
 export const WorkflowViewerWidgetOptions = Symbol('WorkflowViewerWidgetOptions');
 export interface WorkflowViewerWidgetOptions {
@@ -33,6 +37,8 @@ export default class WorkflowViewerWidget extends ReactWidget {
     protected executionService = new ExecutionService();
     protected workflowService = new WorkflowService();
     protected mounted: boolean = false;
+    /** Identifies the newest read-back of the run record; a read-back that replaces another one takes the next value. */
+    protected readbackToken = 0;
 
     constructor(
         private readonly options: WorkflowViewerWidgetOptions,
@@ -112,11 +118,12 @@ export default class WorkflowViewerWidget extends ReactWidget {
         if (!confirmed) {
             return;
         }
+        // Cancel starts no read-back and must not end one that is already running for a terminate.
         try {
             await this.workflowService.cancelWorkflow(this.options.execution.workflowId);
             this.messageService.info('Cancellation requested.');
         } catch (error) {
-            this.messageService.error(`Failed to cancel workflow: ${error}`);
+            this.messageService.error(failureToastText('cancel workflow', error));
         }
     }
 
@@ -130,15 +137,45 @@ export default class WorkflowViewerWidget extends ReactWidget {
         }
         try {
             await this.workflowService.terminateWorkflow(this.options.execution.workflowId);
-            this.messageService.info('Workflow terminated.');
-            // Temporal's terminate() kills the workflow with no further code execution,
-            // so no final WorkflowUpdateEvent will ever arrive over MQTT for this path.
-            this.executionStatus = 'TERMINATED';
-            if (this.mounted) {
+            this.messageService.info('Termination requested.');
+        } catch (error) {
+            this.messageService.error(failureToastText('terminate workflow', error));
+            return;
+        }
+        // The platform only accepted the request: the run normally publishes its final status as a live update (handled
+        // in `ws.onmessage`), and a run that publishes nothing is terminated and recorded by the platform a few seconds
+        // later. The status is therefore never assumed here; it is read back from the run record as a fallback.
+        // The token is taken only now: a terminate request the platform refused must not end an earlier read-back, and
+        // only a read-back that replaces another one invalidates it.
+        await this.showRecordedStatus(++this.readbackToken);
+    }
+
+    /** Fallback for a run that sends no final live update: shows the final status the platform recorded for it. */
+    private async showRecordedStatus(token: number): Promise<void> {
+        const workflowId = this.options.execution.workflowId;
+        const runs = new WorkflowRunsService();
+        const context = (): ReadbackContext => ({
+            token, currentToken: this.readbackToken, mounted: this.mounted, liveStatus: this.executionStatus,
+        });
+        try {
+            const status = await awaitFinalStatus({
+                readStatus: async () => (await runs.getRunById(workflowId)).status,
+                intervalMs: TERMINATE_READBACK_INTERVAL_MS,
+                timeoutMs: TERMINATE_READBACK_TIMEOUT_MS,
+                sleep: ms => new Promise<void>(resolve => setTimeout(resolve, ms)),
+                shouldStop: () => isReadbackSettled(context()),
+                onError: error => console.error('[WorkflowViewerWidget] Failed to read the run status after terminate:', error),
+            });
+            const outcome = readbackOutcome(context(), status);
+            if (outcome === 'apply') {
+                this.executionStatus = status as IJobUpdate["status"];
                 this.update();
+            } else if (outcome === 'unreported') {
+                console.error('[WorkflowViewerWidget] No final status was read after terminate; last status read:', status);
+                this.messageService.warn('The platform has not reported the final status yet; reopen the run to refresh it.');
             }
         } catch (error) {
-            this.messageService.error(`Failed to terminate workflow: ${error}`);
+            console.error('[WorkflowViewerWidget] Failed to show the run status after terminate:', error);
         }
     }
 
