@@ -2,7 +2,7 @@ import IWorkflow from "../types/IWorkflow";
 import type { Edge, Node } from "reactflow";
 
 export default class Workflow implements IWorkflow{
-    id: string;
+    version: number;
     name: string;
     active: boolean;
     nodes: Node[];
@@ -10,7 +10,7 @@ export default class Workflow implements IWorkflow{
     settings?: object | undefined;
 
     constructor(obj: any) {
-        this.id = obj.id;
+        this.version = obj.version;
         this.name = obj.name;
         this.active = obj.active;
         this.nodes = obj.nodes;

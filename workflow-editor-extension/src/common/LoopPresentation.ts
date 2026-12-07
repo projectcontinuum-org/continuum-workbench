@@ -83,26 +83,20 @@ export function loopRunStatusMessage(status: string, iterationCount: number): st
     return `${status} at iteration ${iterationCount}`;
 }
 
-/** Use the live backend progress text and correct the singular grammar on successful completion. */
+/** Format a count only from structured runtime values, never from progress text. */
+export function loopIterationCountLabel(iterationCount?: number, maxIterations?: number): string | null {
+    if (!isCount(iterationCount)) return null;
+    if (isCount(maxIterations)) return `Iteration ${iterationCount} of ${maxIterations}`;
+    return `Iteration ${iterationCount}`;
+}
+
+/** Preserve progress text as explanatory detail without interpreting or rewriting it. */
 export function loopNodeProgressMessage(
-    status: string,
+    _status: string,
     message?: string | null,
-    iterationCount?: number,
-    maxIterations?: number,
+    _iterationCount?: number,
+    _maxIterations?: number,
 ): string | null {
-    if (status === 'BUSY' || status === 'RUNNING') {
-        const progress = message?.match(/^Iteration (\d+) of (\d+)$/);
-        if (progress) return `Iteration ${progress[1]} of ${progress[2]}`;
-        if (isCount(iterationCount) && isCount(maxIterations)) {
-            return `Iteration ${iterationCount} of ${maxIterations}`;
-        }
-        return message ?? null;
-    }
-    if (status === 'SUCCESS') {
-        const finishedCount = message?.match(/^Finished after (\d+) iterations?$/)?.[1];
-        const count = isCount(iterationCount) ? iterationCount : finishedCount ? Number(finishedCount) : undefined;
-        if (count !== undefined) return finishedIterationsMessage(count);
-    }
     return message ?? null;
 }
 

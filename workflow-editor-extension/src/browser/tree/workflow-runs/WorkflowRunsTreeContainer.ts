@@ -4,6 +4,7 @@ import { WorkflowRunsTree } from './WorkflowRunsTree';
 import { WorkflowRunsTreeModel, WorkflowRunsTreeModelImpl } from './WorkflowRunsTreeModel';
 import { WorkflowRunsTreeWidget, WORKFLOW_RUNS_CONTEXT_MENU } from './WorkflowRunsTreeWidget';
 import WorkflowRunsService from '../../service/WorkflowRunsService';
+import WorkflowScheduleService from '../../service/WorkflowScheduleService';
 
 export function createWorkflowRunsTreeContainer(parent: interfaces.Container): Container {
     const intermediate = new Container({ defaultScope: 'Singleton' });
@@ -11,6 +12,9 @@ export function createWorkflowRunsTreeContainer(parent: interfaces.Container): C
 
     if (!intermediate.isBound(WorkflowRunsService)) {
         intermediate.bind(WorkflowRunsService).toSelf().inSingletonScope();
+    }
+    if (!intermediate.isBound(WorkflowScheduleService)) {
+        intermediate.bind(WorkflowScheduleService).toSelf().inSingletonScope();
     }
 
     const child = createTreeContainer(intermediate, {

@@ -127,9 +127,9 @@ export class WorkflowRunsTreeWidget extends TreeWidget {
         }
 
         if (ScheduleNode.is(node)) {
-            // `(manual)` gets a play icon to distinguish unscheduled runs from named schedules;
-            // a named schedule gets a stopwatch — a clear "runs on a timer" cue.
-            const iconClass = node.isManual
+            // Runs without a schedule get a play icon to distinguish them from a schedule's runs;
+            // a schedule gets a stopwatch — a clear "runs on a timer" cue.
+            const iconClass = node.group.kind === 'manual'
                 ? 'codicon codicon-play'
                 : 'fa fa-solid fa-stopwatch';
             return (

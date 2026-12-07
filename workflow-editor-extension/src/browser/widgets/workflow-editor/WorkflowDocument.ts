@@ -15,10 +15,26 @@ export default class WorkflowDocument implements Saveable {
     onDirtyChanged: Event<void> = this.onChangeEventEmitter.event;
     autoSave: "off" | "afterDelay" | "onFocusChange" | "onWindowChange" = 'off';
 
+    /**
+     * Set while the file on disk is in a format this workbench refuses to open: whatever the editor holds must not
+     * overwrite it. Cleared once the file can be read again.
+     */
+    protected saveBlockedReason?: string;
+    /** Called with the reason when a save is attempted while saving is blocked. */
+    onSaveBlocked?: (reason: string) => void;
+
     constructor(
         protected readonly remoteFileSystemProvider: RemoteFileSystemProvider,
         protected readonly resourceUri: URI
     ) {}
+
+    blockSaving(reason: string): void {
+        this.saveBlockedReason = reason;
+    }
+
+    allowSaving(): void {
+        this.saveBlockedReason = undefined;
+    }
 
     setUnsavedWorkflow(wf?: IWorkflow) {
         if(JSON.stringify(this.originalWorkflow) != JSON.stringify(wf)) {
@@ -68,6 +84,10 @@ export default class WorkflowDocument implements Saveable {
     }
 
     save(options?: SaveOptions | undefined): MaybePromise<void> {
+        if (this.saveBlockedReason) {
+            this.onSaveBlocked?.(this.saveBlockedReason);
+            return;
+        }
         return new Promise((resolve)=>{
             if(this.unsavedWorkflow != undefined) {
                 console.log("Saving ", options, this.unsavedWorkflow);

@@ -99,7 +99,7 @@ export interface NodeOutputViewerProps {
     /** Workflow id of the run being viewed: the run the output tables are read from. */
     workflowId: string;
     /** Id of the node whose outputs are shown; with the two props below, enables the inherited flow variables. */
-    nodeId?: string;
+    nodeId: string;
     /** Run snapshot, used to walk back through the node's ancestors. */
     workflowSnapshot?: IWorkflow;
     /** Outputs of every node of the run, including their `$variable` entries. */
@@ -293,7 +293,7 @@ export default function NodeOutputViewer({ onClose, open, nodeOutputs, workflowI
                                 ))}
                             </Select>
                         )}
-                        {portData?.status == "SUCCESS" && <TableOutputView key={portId} workflowId={workflowId} outputData={portData}/>}
+                        {portData?.status == "SUCCESS" && <TableOutputView key={portId} workflowId={workflowId} nodeId={nodeId} outputId={portId} outputData={portData}/>}
                         {portData?.status == "FAILED" && <Typography
                             variant="h6"
                             color="error"

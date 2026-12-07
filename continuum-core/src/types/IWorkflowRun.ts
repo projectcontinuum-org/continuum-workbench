@@ -2,6 +2,11 @@ export interface IWorkflowRunItem {
     workflowId: string;
     workflowType: string;
     workflowUri: string;
+    /**
+     * The schedule that started this run. Absent for runs started directly and for runs whose schedule was
+     * deleted (the platform clears the link on delete).
+     */
+    scheduleId?: string | null;
     status: string;
     progressPercentage: number;
     createdAt: string;

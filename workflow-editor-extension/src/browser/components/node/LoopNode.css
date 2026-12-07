@@ -179,6 +179,16 @@
     white-space: normal;
 }
 
+.loop-iteration-count {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    padding: 2px 10px 0;
+    color: var(--mui-palette-text-secondary);
+    font-family: var(--theia-ui-monospace-font-family, monospace);
+    font-size: 10px;
+    line-height: 1.4;
+}
+
 .loop-collapsed-body {
     box-sizing: border-box;
     display: flex;

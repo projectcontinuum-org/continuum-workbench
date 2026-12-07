@@ -5,11 +5,14 @@ import { Emitter, Event } from "@theia/core/lib/common";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import NodeExplorerService from "../../service/NodeExplorerService";
+import { nodeDocsTitleLabel } from "../../../common/NodeDocsTitle";
 
 export const NodeDocsWidgetOptions = Symbol('NodeDocsWidgetOptions');
 export interface NodeDocsWidgetOptions {
     uri: URI;
     nodeId: string;
+    /** Display name from the node registry; shown in the tab title instead of the node id. */
+    displayName?: string;
     preview?: boolean;
 }
 
@@ -62,8 +65,7 @@ export default class NodeDocsWidget extends ReactWidget {
 
     private updateTitle(): void {
         const nodeId = this._nodeId;
-        const shortName = nodeId.includes('.') ? nodeId.substring(nodeId.lastIndexOf('.') + 1) : nodeId;
-        this.title.label = `Docs: ${shortName}`;
+        this.title.label = nodeDocsTitleLabel(nodeId, this.options.displayName);
         this.title.caption = nodeId;
         this.title.closable = true;
         this.title.iconClass = 'fa fa-book';

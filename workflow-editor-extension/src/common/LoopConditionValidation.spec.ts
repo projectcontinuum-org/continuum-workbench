@@ -5,7 +5,6 @@ import { withEditedLoopCondition } from './LoopConditionValidation';
 describe('withEditedLoopCondition', () => {
     it('updates only the selected loop and does not mutate the workflow snapshot', () => {
         const workflow = {
-            id: 'workflow',
             nodes: [
                 { id: 'loop', data: { properties: { condition: 'old', maxIterations: 20 } } },
                 { id: 'other', data: { properties: { condition: 'untouched' } } },
@@ -22,7 +21,6 @@ describe('withEditedLoopCondition', () => {
 
     it('defaults React Flow transient fields and computes absolute positions for API validation', () => {
         const workflow = {
-            id: 'workflow',
             nodes: [
                 {
                     id: 'loop',

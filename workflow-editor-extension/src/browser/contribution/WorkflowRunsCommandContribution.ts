@@ -3,7 +3,8 @@ import { CommandContribution, CommandRegistry, MessageService, URI } from "@thei
 import { OpenerService, ApplicationShell } from "@theia/core/lib/browser";
 import { WorkspaceService } from "@theia/workspace/lib/browser";
 import { CompositeTreeNode } from "@theia/core/lib/browser/tree";
-import { WorkflowNode, WorkflowRunNode, ScheduleNode, splitScheduleUri } from "../tree/workflow-runs/WorkflowRunsTree";
+import { WorkflowNode, WorkflowRunNode, ScheduleNode } from "../tree/workflow-runs/WorkflowRunsTree";
+import { schedulesOfWorkflow } from "../../common/ScheduleOwnership";
 import { WorkflowRunsTreeWidget } from "../tree/workflow-runs/WorkflowRunsTreeWidget";
 import WorkflowRunsWidget from "../widgets/workflow-runs/WorkflowRunsWidget";
 import { WorkflowRunsCommands } from "../command/WorkflowRunsCommands";
@@ -92,14 +93,15 @@ export class WorkflowRunsCommandContribution implements CommandContribution {
     }
 
     /**
-     * Build a workspace-scheme URI for a run-tree `workflowUri`, which is stored as a scheme-less
-     * path (the workflow's `name` = `this._uri.path.toString()`). `new URI(path)` would parse the
-     * first segment as the scheme, so we prepend the workspace root's scheme (or `file`).
+     * Build a workspace-scheme URI for a run-tree `workflowUri`, which is stored as a scheme-less path
+     * (the workflow's `name`). The URI is assembled from the scheme and the path instead of parsing the
+     * name: parsing would read a colon in the first segment (`a:b/c.cwf`) as a scheme. The scheme is the
+     * workspace root's (or `file`).
      */
     protected async toFileUri(workflowUri: string): Promise<URI> {
         const roots = await this.workspaceService.roots;
         const scheme = roots[0]?.resource.scheme ?? 'file';
-        return new URI(workflowUri).withScheme(scheme);
+        return new URI().withScheme(scheme).withPath(workflowUri);
     }
 
     protected async openInEditor(): Promise<void> {
@@ -135,20 +137,12 @@ export class WorkflowRunsCommandContribution implements CommandContribution {
         }
     }
 
-    /** Pause (pause=true) or resume (pause=false) every schedule belonging to the selected workflow. */
+    /** Pause (pause=true) or resume (pause=false) every schedule that runs the selected workflow. */
     protected async toggleAllSchedules(pause: boolean): Promise<void> {
         const node = this.getSelectedWorkflowNode();
         if (!node) return;
-        const base = node.workflowUri;
         try {
-            const all = await this.scheduleService.listSchedules();
-            // A schedule belongs to this workflow when its stored name's base matches the
-            // workflow URI (scheduled schedules are stored as `{base}/{name}.schedule`; older
-            // schedules may be stored as just the base).
-            const mine = all.filter(s => {
-                const { base: scheduleBase } = splitScheduleUri(s.name);
-                return scheduleBase === base;
-            });
+            const mine = schedulesOfWorkflow(await this.scheduleService.listSchedules(), node.workflowUri);
             let count = 0;
             for (const s of mine) {
                 if (pause && !s.paused) {
