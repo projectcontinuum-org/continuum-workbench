@@ -181,6 +181,7 @@
 }
 
 .react-flow__node:has(> .node-status--skipped),
+.react-flow__node:has(> .node-status--not_requested),
 .react-flow__node:has(> .node-status--cancelled) {
   border-style: dashed;
   border-color: var(--mui-palette-text-disabled);

@@ -26,6 +26,8 @@ import type { ContinuumWorkflowModel } from '../models';
 // @ts-ignore
 import type { ProblemDetail } from '../models';
 // @ts-ignore
+import type { StartPartialWorkflowRequest } from '../models';
+// @ts-ignore
 import type { StartWorkflowResponse } from '../models';
 // @ts-ignore
 import type { WorkflowValidationProblem } from '../models';
@@ -72,6 +74,44 @@ export const WorkflowsApiAxiosParamCreator = function (configuration?: Configura
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *  Starts one run of a workflow that executes only the **target** node and any required ancestor loops. Every ancestor unit must already have a reusable cached result, and every cached source port needed to feed the target must be present; missing ancestors are rejected instead of run. Ancestor loops run again as a whole. Every other node ends `NOT_REQUESTED` (never scheduled, counted as done). It is meant for the workbench editor, to run the part of the workflow in front of the node the user is looking at.  The request is checked completely **before** a run row or a Temporal workflow exists; a rejected request stores and starts nothing. In order, the first failing stage answers with every problem of that stage: 1. The whole `workflow` is checked exactly like `POST /api/v1/workflow` (same errors, same limits). 2. The partial rules: `targetNodeId` is a node of the workflow; every key of `nodeToOutputsMap` is a node of the    workflow; every ancestor unit has a reusable cached result and each required source port is cached; the target has no    output (a target inside a loop makes the whole loop the target); nothing downstream of the target has an output; and    cached outputs are upstream-closed (a node with a cached output has every ancestor cached; a loop counts as cached    when it or any member is). Each message names the nodes concerned. 3. The cached outputs: every table output must be a location `{remote}<workflowId>/<nodeId>/<executionFolder>/output.<port>.parquet`    of the node and port it is sent for, under a run **owned by the caller**. A location under another tenant\'s run    and one under a run that does not exist give the identical message, so run ids cannot be probed. Flow variables go    on the `$variable` port as an object; a failed result (`$error`, or status `FAILED`) is not accepted.  An empty or omitted `nodeToOutputsMap` is valid only when the target has no required ancestor units outside its enclosing loop. A body with a NUL character is rejected like on `POST /api/v1/workflow`.  On success the run is recorded (`PENDING`, `workflowType` `PartialWorkflow`, the cached outputs already on its `nodeToOutputMap`) and started; the response returns its workflow id. Status, cancel and terminate work as for any run.  The output preview (`GET /api/v1/data/{workflowId}/nodes/{nodeId}/outputs/{outputId}`) of a partial run follows a reused output\'s stored producer reference after checking that the caller owns the producing run. The same applies to unrelated nodes that keep cached outputs.  Not idempotent: every call starts a new run.
+         * @summary Start a partial workflow run
+         * @param {StartPartialWorkflowRequest} startPartialWorkflowRequest The workflow, the target node and the cached outputs.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        startPartialWorkflow: async (startPartialWorkflowRequest: StartPartialWorkflowRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'startPartialWorkflowRequest' is not null or undefined
+            assertParamExists('startPartialWorkflow', 'startPartialWorkflowRequest', startPartialWorkflowRequest)
+            const localVarPath = `/api/v1/workflow/partial`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication continuumUserId required
+            await setApiKeyToObject(localVarHeaderParameter, "x-continuum-user-id", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(startPartialWorkflowRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -220,6 +260,19 @@ export const WorkflowsApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         *  Starts one run of a workflow that executes only the **target** node and any required ancestor loops. Every ancestor unit must already have a reusable cached result, and every cached source port needed to feed the target must be present; missing ancestors are rejected instead of run. Ancestor loops run again as a whole. Every other node ends `NOT_REQUESTED` (never scheduled, counted as done). It is meant for the workbench editor, to run the part of the workflow in front of the node the user is looking at.  The request is checked completely **before** a run row or a Temporal workflow exists; a rejected request stores and starts nothing. In order, the first failing stage answers with every problem of that stage: 1. The whole `workflow` is checked exactly like `POST /api/v1/workflow` (same errors, same limits). 2. The partial rules: `targetNodeId` is a node of the workflow; every key of `nodeToOutputsMap` is a node of the    workflow; every ancestor unit has a reusable cached result and each required source port is cached; the target has no    output (a target inside a loop makes the whole loop the target); nothing downstream of the target has an output; and    cached outputs are upstream-closed (a node with a cached output has every ancestor cached; a loop counts as cached    when it or any member is). Each message names the nodes concerned. 3. The cached outputs: every table output must be a location `{remote}<workflowId>/<nodeId>/<executionFolder>/output.<port>.parquet`    of the node and port it is sent for, under a run **owned by the caller**. A location under another tenant\'s run    and one under a run that does not exist give the identical message, so run ids cannot be probed. Flow variables go    on the `$variable` port as an object; a failed result (`$error`, or status `FAILED`) is not accepted.  An empty or omitted `nodeToOutputsMap` is valid only when the target has no required ancestor units outside its enclosing loop. A body with a NUL character is rejected like on `POST /api/v1/workflow`.  On success the run is recorded (`PENDING`, `workflowType` `PartialWorkflow`, the cached outputs already on its `nodeToOutputMap`) and started; the response returns its workflow id. Status, cancel and terminate work as for any run.  The output preview (`GET /api/v1/data/{workflowId}/nodes/{nodeId}/outputs/{outputId}`) of a partial run follows a reused output\'s stored producer reference after checking that the caller owns the producing run. The same applies to unrelated nodes that keep cached outputs.  Not idempotent: every call starts a new run.
+         * @summary Start a partial workflow run
+         * @param {StartPartialWorkflowRequest} startPartialWorkflowRequest The workflow, the target node and the cached outputs.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async startPartialWorkflow(startPartialWorkflowRequest: StartPartialWorkflowRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<StartWorkflowResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.startPartialWorkflow(startPartialWorkflowRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['WorkflowsApi.startPartialWorkflow']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          *  Starts one run of a complete workflow (the content of a `.cwf` file), owned by the caller. The workbench calls this when the user runs the open workflow.  The workflow is first checked exactly like `POST /api/v1/workflow/validate`: unique node ids, every node id 1 to 64 letters, digits or underscores (`^[A-Za-z0-9_]{1,64}$`; the workbench\'s numeric ids qualify), every `data.nodeModel` registered, edge endpoints and ports, no self or duplicate edges, one edge per input port, no cycles, and every node\'s `properties` against the **registered** properties schema (the `propertiesSchema`, `inputs` and `outputs` in the body are ignored), the workflow `name` must be a valid URI path (it becomes the run\'s `workflowUri`), and the workflow `version` must be a supported workflow format version, any integer from 1 to 1 inclusive (a version outside that range is a 400 that names the range; a body without `version` is a 400 \"Failed to read request\"; a `version` that is not a JSON integer, such as `1.0`, `\"1\"`, `true` or `null`, is a 400 whose detail says the version must be an integer). An invalid workflow is rejected with every problem listed, and nothing is stored or started. A node type whose worker has not registered yet is an error: retry once the worker is up.  A body with a NUL character (`\\u0000`) in any string value or object key (node properties, ids, names, nested values) is rejected with 400 before it is read, because PostgreSQL cannot store it. This applies to every JSON body of this API.  On success the run is recorded (`PENDING`) and a Temporal workflow is started; the response returns its workflow id. Status then streams over MQTT (`continuum/workflow/execution/{workflowId}/update`) and is mirrored into `GET /api/v1/workflow-runs/{workflowId}`. Not idempotent: every call starts a new run.
          * @summary Start a workflow run
          * @param {ContinuumWorkflowModel} continuumWorkflowModel The workflow to run.
@@ -279,6 +332,16 @@ export const WorkflowsApiFactory = function (configuration?: Configuration, base
             return localVarFp.cancelWorkflow(requestParameters.workflowId, requestParameters.reason, options).then((request) => request(axios, basePath));
         },
         /**
+         *  Starts one run of a workflow that executes only the **target** node and any required ancestor loops. Every ancestor unit must already have a reusable cached result, and every cached source port needed to feed the target must be present; missing ancestors are rejected instead of run. Ancestor loops run again as a whole. Every other node ends `NOT_REQUESTED` (never scheduled, counted as done). It is meant for the workbench editor, to run the part of the workflow in front of the node the user is looking at.  The request is checked completely **before** a run row or a Temporal workflow exists; a rejected request stores and starts nothing. In order, the first failing stage answers with every problem of that stage: 1. The whole `workflow` is checked exactly like `POST /api/v1/workflow` (same errors, same limits). 2. The partial rules: `targetNodeId` is a node of the workflow; every key of `nodeToOutputsMap` is a node of the    workflow; every ancestor unit has a reusable cached result and each required source port is cached; the target has no    output (a target inside a loop makes the whole loop the target); nothing downstream of the target has an output; and    cached outputs are upstream-closed (a node with a cached output has every ancestor cached; a loop counts as cached    when it or any member is). Each message names the nodes concerned. 3. The cached outputs: every table output must be a location `{remote}<workflowId>/<nodeId>/<executionFolder>/output.<port>.parquet`    of the node and port it is sent for, under a run **owned by the caller**. A location under another tenant\'s run    and one under a run that does not exist give the identical message, so run ids cannot be probed. Flow variables go    on the `$variable` port as an object; a failed result (`$error`, or status `FAILED`) is not accepted.  An empty or omitted `nodeToOutputsMap` is valid only when the target has no required ancestor units outside its enclosing loop. A body with a NUL character is rejected like on `POST /api/v1/workflow`.  On success the run is recorded (`PENDING`, `workflowType` `PartialWorkflow`, the cached outputs already on its `nodeToOutputMap`) and started; the response returns its workflow id. Status, cancel and terminate work as for any run.  The output preview (`GET /api/v1/data/{workflowId}/nodes/{nodeId}/outputs/{outputId}`) of a partial run follows a reused output\'s stored producer reference after checking that the caller owns the producing run. The same applies to unrelated nodes that keep cached outputs.  Not idempotent: every call starts a new run.
+         * @summary Start a partial workflow run
+         * @param {WorkflowsApiStartPartialWorkflowRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        startPartialWorkflow(requestParameters: WorkflowsApiStartPartialWorkflowRequest, options?: RawAxiosRequestConfig): AxiosPromise<StartWorkflowResponse> {
+            return localVarFp.startPartialWorkflow(requestParameters.startPartialWorkflowRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          *  Starts one run of a complete workflow (the content of a `.cwf` file), owned by the caller. The workbench calls this when the user runs the open workflow.  The workflow is first checked exactly like `POST /api/v1/workflow/validate`: unique node ids, every node id 1 to 64 letters, digits or underscores (`^[A-Za-z0-9_]{1,64}$`; the workbench\'s numeric ids qualify), every `data.nodeModel` registered, edge endpoints and ports, no self or duplicate edges, one edge per input port, no cycles, and every node\'s `properties` against the **registered** properties schema (the `propertiesSchema`, `inputs` and `outputs` in the body are ignored), the workflow `name` must be a valid URI path (it becomes the run\'s `workflowUri`), and the workflow `version` must be a supported workflow format version, any integer from 1 to 1 inclusive (a version outside that range is a 400 that names the range; a body without `version` is a 400 \"Failed to read request\"; a `version` that is not a JSON integer, such as `1.0`, `\"1\"`, `true` or `null`, is a 400 whose detail says the version must be an integer). An invalid workflow is rejected with every problem listed, and nothing is stored or started. A node type whose worker has not registered yet is an error: retry once the worker is up.  A body with a NUL character (`\\u0000`) in any string value or object key (node properties, ids, names, nested values) is rejected with 400 before it is read, because PostgreSQL cannot store it. This applies to every JSON body of this API.  On success the run is recorded (`PENDING`) and a Temporal workflow is started; the response returns its workflow id. Status then streams over MQTT (`continuum/workflow/execution/{workflowId}/update`) and is mirrored into `GET /api/v1/workflow-runs/{workflowId}`. Not idempotent: every call starts a new run.
          * @summary Start a workflow run
          * @param {WorkflowsApiStartWorkflowRequest} requestParameters Request parameters.
@@ -324,6 +387,16 @@ export interface WorkflowsApiCancelWorkflowRequest {
      * Why the run is cancelled; passed to the run\&#39;s cancellation signal.
      */
     readonly reason?: string
+}
+
+/**
+ * Request parameters for startPartialWorkflow operation in WorkflowsApi.
+ */
+export interface WorkflowsApiStartPartialWorkflowRequest {
+    /**
+     * The workflow, the target node and the cached outputs.
+     */
+    readonly startPartialWorkflowRequest: StartPartialWorkflowRequest
 }
 
 /**
@@ -374,6 +447,17 @@ export class WorkflowsApi extends BaseAPI {
      */
     public cancelWorkflow(requestParameters: WorkflowsApiCancelWorkflowRequest, options?: RawAxiosRequestConfig) {
         return WorkflowsApiFp(this.configuration).cancelWorkflow(requestParameters.workflowId, requestParameters.reason, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *  Starts one run of a workflow that executes only the **target** node and any required ancestor loops. Every ancestor unit must already have a reusable cached result, and every cached source port needed to feed the target must be present; missing ancestors are rejected instead of run. Ancestor loops run again as a whole. Every other node ends `NOT_REQUESTED` (never scheduled, counted as done). It is meant for the workbench editor, to run the part of the workflow in front of the node the user is looking at.  The request is checked completely **before** a run row or a Temporal workflow exists; a rejected request stores and starts nothing. In order, the first failing stage answers with every problem of that stage: 1. The whole `workflow` is checked exactly like `POST /api/v1/workflow` (same errors, same limits). 2. The partial rules: `targetNodeId` is a node of the workflow; every key of `nodeToOutputsMap` is a node of the    workflow; every ancestor unit has a reusable cached result and each required source port is cached; the target has no    output (a target inside a loop makes the whole loop the target); nothing downstream of the target has an output; and    cached outputs are upstream-closed (a node with a cached output has every ancestor cached; a loop counts as cached    when it or any member is). Each message names the nodes concerned. 3. The cached outputs: every table output must be a location `{remote}<workflowId>/<nodeId>/<executionFolder>/output.<port>.parquet`    of the node and port it is sent for, under a run **owned by the caller**. A location under another tenant\'s run    and one under a run that does not exist give the identical message, so run ids cannot be probed. Flow variables go    on the `$variable` port as an object; a failed result (`$error`, or status `FAILED`) is not accepted.  An empty or omitted `nodeToOutputsMap` is valid only when the target has no required ancestor units outside its enclosing loop. A body with a NUL character is rejected like on `POST /api/v1/workflow`.  On success the run is recorded (`PENDING`, `workflowType` `PartialWorkflow`, the cached outputs already on its `nodeToOutputMap`) and started; the response returns its workflow id. Status, cancel and terminate work as for any run.  The output preview (`GET /api/v1/data/{workflowId}/nodes/{nodeId}/outputs/{outputId}`) of a partial run follows a reused output\'s stored producer reference after checking that the caller owns the producing run. The same applies to unrelated nodes that keep cached outputs.  Not idempotent: every call starts a new run.
+     * @summary Start a partial workflow run
+     * @param {WorkflowsApiStartPartialWorkflowRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public startPartialWorkflow(requestParameters: WorkflowsApiStartPartialWorkflowRequest, options?: RawAxiosRequestConfig) {
+        return WorkflowsApiFp(this.configuration).startPartialWorkflow(requestParameters.startPartialWorkflowRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

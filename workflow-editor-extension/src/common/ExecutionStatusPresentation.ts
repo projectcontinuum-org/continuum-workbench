@@ -6,7 +6,7 @@
 
 export type NodeStatusValue =
     | "ACTIVE" | "CONFIGURED" | "SCHEDULED" | "BUSY" | "SUCCESS" | "FAILED" | "CANCELLED" | "WARNING"
-    | "PRE_PROCESSING" | "POST_PROCESSING" | "SKIPPED";
+    | "PRE_PROCESSING" | "POST_PROCESSING" | "SKIPPED" | "NOT_REQUESTED";
 
 export type EdgeStatusValue = "DELIVERED" | "BROKEN";
 
@@ -52,6 +52,12 @@ export const NODE_STATUS_PRESENTATION: Record<NodeStatusValue, NodeStatusPresent
         color: "text.disabled",
         description: "Not run: an input will never receive data",
         badge: "skipped",
+        working: false
+    },
+    NOT_REQUESTED: {
+        label: "Not requested",
+        color: "text.disabled",
+        description: "Not part of this run: the run was limited to other nodes",
         working: false
     }
 };

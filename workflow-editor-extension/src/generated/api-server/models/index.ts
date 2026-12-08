@@ -13,6 +13,7 @@ export * from './paged-model-workflow-run-summary';
 export * from './port-data';
 export * from './port-data-data';
 export * from './problem-detail';
+export * from './start-partial-workflow-request';
 export * from './start-workflow-response';
 export * from './table-cell';
 export * from './workflow-edge';
