@@ -2,22 +2,16 @@ import "reactflow/dist/base.css";
 import './WorkflowViewer.css';
 
 import React, { useRef } from 'react';
-import { Box, Button, CircularProgress } from "@mui/material";
+import { Box, Button } from "@mui/material";
 import ReactFlow, { Controls, Node, NodeProps, Panel } from "reactflow";
 import BaseNode from '../node/BaseNode';
 import LoopNode from '../node/LoopNode';
 import BaseEdge from '../node/BaseEdge';
 import { IBaseNodeData, IJobUpdate, INodeToOutputsMap, IWorkflow } from '@continuum/core';
 import LockClockIcon from '@mui/icons-material/LockClock';
-import HourglassTopSharpIcon from '@mui/icons-material/HourglassTopSharp';
-import ChecklistRtlSharpIcon from '@mui/icons-material/ChecklistRtlSharp';
-import ClearSharpIcon from '@mui/icons-material/ClearSharp';
-import QuestionMarkSharpIcon from '@mui/icons-material/QuestionMarkSharp';
-import CancelIcon from '@mui/icons-material/Cancel';
 import PowerSettingsNewIcon from '@mui/icons-material/PowerSettingsNew';
 import StopCircleIcon from '@mui/icons-material/StopCircle';
-import { hourglass } from 'ldrs'
-import { useMUIThemeStore } from "../../store/MUIThemeStore";
+import RunStatusIcon from './RunStatusIcon';
 import HistoryGauge from './HistoryGauge';
 import NodeOutputViewer from "../node-output-viewer/NodeOutputViewer";
 import {
@@ -30,8 +24,6 @@ import {
 import { LOOP_COLLAPSED_HEIGHT, loopCollapsedWidth } from '../../../common/LoopPresentation';
 import { loopDisplaySize } from '../../../common/LoopCanvasOperations';
 import { isTerminalStatus } from '../../../common/AwaitFinalStatus';
-
-hourglass.register();
 
 const edgeTypes = {
     BaseEdge
@@ -54,7 +46,6 @@ export interface WorkflowViewerProps {
 
 export default function WorkflowViewer({ workflowId, workflowSnapshot, executionStatus, nodeToOutputsMap, historyEventCount, historyEventLimit, onCancelRequest, onTerminateRequest }: WorkflowViewerProps) {
     const ref = useRef<HTMLDivElement | null>(null);
-    const [theme] = useMUIThemeStore((state)=>([state.theme]));
     const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
     const graph = React.useMemo((): GraphLike => ({
         nodes: workflowSnapshot.nodes,
@@ -145,15 +136,7 @@ export default function WorkflowViewer({ workflowId, workflowSnapshot, execution
                 <Panel position="top-right">
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                     <HistoryGauge count={historyEventCount} limit={historyEventLimit}/>
-                    {executionStatus ? (executionStatus == "PENDING" ? <HourglassTopSharpIcon fontSize='small' color="warning"/> :
-                    executionStatus == "RUNNING" ? <CircularProgress size={20} color="info"/> :
-                    executionStatus == "FINISHED" ? <ChecklistRtlSharpIcon fontSize='small' color="success"/> :
-                    executionStatus == "FAILED" ? <ClearSharpIcon fontSize='small' color="error"/> :
-                    executionStatus == "UPLOADING_RESULTS" ? <l-hourglass color={theme.palette.primary.readable ?? theme.palette.primary.main}/> :
-                    executionStatus == "CANCELLING" || executionStatus == "TERMINATING" ? <CircularProgress size={20} color="warning"/> :
-                    executionStatus == "CANCELLED" ? <CancelIcon fontSize='small' color="disabled"/> :
-                    executionStatus == "TERMINATED" ? <PowerSettingsNewIcon fontSize='small' color="disabled"/> :
-                    <QuestionMarkSharpIcon fontSize='small' color="warning"/>): <LockClockIcon/>}
+                    {executionStatus ? <RunStatusIcon status={executionStatus}/> : <LockClockIcon/>}
                     </Box>
                 </Panel>
                 {!isTerminal && (

@@ -21,12 +21,12 @@ export default class ExecutionService {
 
     watch(executionId: string): WatchEventHandler {
         // Create a proxy for Websocket
-        console.log("mqtt=", mqtt);
         const topic = `${this.MQTT_TOPIC_PREFIX}/${mqttTopicLevel(executionId)}/update`;
         let client = mqtt.connect(this.mqttBaseUrl);
         client.subscribe(topic);
         let handler: WatchEventHandler = {
             close: () => {
+                client.unsubscribe(topic);
                 client.end();
             }
         }

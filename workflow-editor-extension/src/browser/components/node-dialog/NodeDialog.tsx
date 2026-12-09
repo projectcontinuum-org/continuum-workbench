@@ -1,5 +1,6 @@
 import * as React from 'react';
 import DialogTitle from '@mui/material/DialogTitle';
+import Alert from '@mui/material/Alert';
 import Dialog from '@mui/material/Dialog';
 import {
   Box, Button, DialogActions, DialogContent, IconButton, TextField, Typography, styled, Tabs, Tab,
@@ -25,6 +26,7 @@ import CredentialControl, { credentialTester } from './CredentialRenderer';
 import QueryConditionRenderer, { queryConditionTester } from './loop-condition/QueryConditionRenderer';
 import { IRetryOptions } from '@continuum/core';
 import { IWorkflow } from '@continuum/core';
+import { RESET_NODE_BUTTON_LABEL } from '../../../common/PartialRunMessages';
 import { ConditionValidationContext } from './loop-condition/useConditionValidation';
 
 /**
@@ -206,12 +208,18 @@ export interface NodeDialogProps {
     dataSchema?: JsonSchema;
     uiSchema?: UISchemaElement;
     readOnly?: boolean;
+    /** Why the dialog is read-only, shown as a warning in the footer (not set when the editor is locked). */
+    readOnlyNotice?: string;
+    /** When set, the footer notice offers a "Reset node" button that runs it (the dialog stays open). */
+    onResetNode?: () => void;
     initialRetryOptions?: IRetryOptions;
     /** Whether the node being edited is a Loop (affects tab visibility and save behaviour). */
     isLoop?: boolean;
     /** Current editor snapshot used to validate the condition as it is being edited. */
     validationWorkflow?: IWorkflow;
     validationNodeId?: string;
+    /** The stored outputs of the editor; the loop condition builder asks the server which flow variables they provide. */
+    flowVariableOutputs?: Record<string, Record<string, unknown> | undefined>;
 }
 
 type RetryField = 'maximumAttempts' | 'backoffCoefficient' | 'initialIntervalSeconds' | 'maximumIntervalSeconds';
@@ -220,6 +228,8 @@ export default function NodeDialog({
     onClose,
     onSave,
     readOnly = false,
+    readOnlyNotice,
+    onResetNode,
     open,
     initialData,
     dataSchema,
@@ -228,6 +238,7 @@ export default function NodeDialog({
     isLoop = false,
     validationWorkflow,
     validationNodeId,
+    flowVariableOutputs,
 }: NodeDialogProps) {
 
     const [data, setData] = React.useState(initialData);
@@ -511,6 +522,7 @@ export default function NodeDialog({
                             <ConditionValidationContext.Provider value={{
                                 workflow: validationWorkflow,
                                 loopId: validationNodeId,
+                                flowVariableOutputs,
                             }}>
                                 <JsonForms
                                     schema={dataSchema}
@@ -518,6 +530,7 @@ export default function NodeDialog({
                                     data={data}
                                     renderers={customRenderers}
                                     cells={materialCells}
+                                    readonly={readOnly}
                                     onChange={onDataChange}/>
                             </ConditionValidationContext.Provider>
                         </Box>
@@ -688,6 +701,16 @@ export default function NodeDialog({
                 </TabPanel>
             </DialogContent>
             <DialogActions>
+                {readOnlyNotice && (
+                    <Alert severity="warning" data-testid="node-dialog-readonly-notice" sx={{ mr: 'auto', py: 0 }}>
+                        {readOnlyNotice}
+                    </Alert>
+                )}
+                {readOnlyNotice && onResetNode && (
+                    <Button size="small" color="warning" onClick={onResetNode} data-testid="node-dialog-reset-button">
+                        {RESET_NODE_BUTTON_LABEL}
+                    </Button>
+                )}
                 <Button autoFocus onClick={handleClose}>
                     Cancel
                 </Button>

@@ -2,6 +2,9 @@ import { IWorkflow } from "@continuum/core";
 import { DisposableCollection, Emitter, Event, MaybePromise, URI } from "@theia/core";
 import { SaveOptions, Saveable } from "@theia/core/lib/browser";
 import { RemoteFileSystemProvider } from "@theia/filesystem/lib/common/remote-file-system-provider";
+import { emptyCache, type PartialRunCache } from "../../../common/PartialRunCache";
+import { serializeWorkflowFile } from "../../../common/WorkflowFileFormat";
+import { adoptRefreshedBaseline } from "../../../common/WorkflowBaseline";
 
 export default class WorkflowDocument implements Saveable {
     protected originalWorkflow?: IWorkflow;
@@ -28,6 +31,9 @@ export default class WorkflowDocument implements Saveable {
         protected readonly resourceUri: URI
     ) {}
 
+    /** The partial-run results written next to the workflow; they are not part of the workflow, so they never mark it edited. */
+    protected runCache: PartialRunCache = emptyCache;
+
     blockSaving(reason: string): void {
         this.saveBlockedReason = reason;
     }
@@ -36,10 +42,50 @@ export default class WorkflowDocument implements Saveable {
         this.saveBlockedReason = undefined;
     }
 
+    /** Replaces the results the next write stores. Does not write and does not mark the document changed. */
+    setRunCache(cache: PartialRunCache): void {
+        this.runCache = cache;
+    }
+
+    /**
+     * Writes the saved workflow with the current results, so a finished run (or a Reset) survives closing the editor
+     * without a manual save. Skipped while the workflow holds unsaved edits (they are not saved behind the user's
+     * back; the results go out with their save), while saving is blocked and for a workflow never saved. The
+     * workflow part is the saved one, so this never changes what the document counts as edited.
+     */
+    persistRunCache(): void {
+        if (this.saveBlockedReason || !this.originalWorkflow || this.hasUnsavedEdits()) {
+            return;
+        }
+        this.write(this.originalWorkflow);
+    }
+
+    protected write(workflow: IWorkflow): void {
+        this.syncedContent = serializeWorkflowFile(workflow, this.runCache);
+        this.remoteFileSystemProvider.writeFile(this.resourceUri, new TextEncoder().encode(this.syncedContent), {create: true, overwrite: true})
+            .catch((error: unknown) => console.error("Unable to write the workflow file", error));
+    }
+
     setUnsavedWorkflow(wf?: IWorkflow) {
         if(JSON.stringify(this.originalWorkflow) != JSON.stringify(wf)) {
             this.unsavedWorkflow = wf;
             this.setDirty(true);
+        }
+    }
+
+    /**
+     * Takes nodes whose registry definitions were just refreshed as the baseline, so the refresh alone does not make the
+     * document edited and writes nothing. When the user already has real unsaved edits nothing is adopted: the refreshed
+     * nodes then travel with those edits and the next save.
+     */
+    adoptRefreshedNodes(nodes: IWorkflow['nodes']): void {
+        const adopted = adoptRefreshedBaseline(
+            { original: this.originalWorkflow, unsaved: this.unsavedWorkflow, hasUnsavedEdits: this.hasUnsavedEdits() },
+            nodes,
+        );
+        if (adopted !== 'unchanged') {
+            this.originalWorkflow = adopted.original;
+            this.unsavedWorkflow = adopted.unsaved;
         }
     }
 
@@ -92,9 +138,7 @@ export default class WorkflowDocument implements Saveable {
             if(this.unsavedWorkflow != undefined) {
                 console.log("Saving ", options, this.unsavedWorkflow);
                 this.originalWorkflow = this.unsavedWorkflow;
-                this.syncedContent = JSON.stringify(this.originalWorkflow, null, 4);
-                const encoder = new TextEncoder();
-                this.remoteFileSystemProvider.writeFile(this.resourceUri, encoder.encode(this.syncedContent), {create: true, overwrite: true});
+                this.write(this.originalWorkflow);
                 this.setDirty(false);
             }
             resolve();
@@ -103,7 +147,7 @@ export default class WorkflowDocument implements Saveable {
 
     createSnapshot(): Saveable.Snapshot {
         const workflow = this.unsavedWorkflow ?? this.originalWorkflow;
-        const content = workflow ? JSON.stringify(workflow, null, 4) : '{}';
+        const content = workflow ? serializeWorkflowFile(workflow, this.runCache) : '{}';
         return { value: content };
     }
 

@@ -8,12 +8,9 @@ import RestoreIcon from '@mui/icons-material/FullscreenExit';
 import { INodeOutputs, INodeToOutputsMap, IWorkflow } from '@continuum/core';
 import { TableOutputView } from './table-output-view/TableOutputView';
 import { FlowVariablesView } from './flow-variables-view/FlowVariablesView';
-import {
-    dataPortIds,
-    flowVariableRows,
-    ownFlowVariables,
-} from '../../../common/FlowVariables';
-import { flowVariableDisplayForNode } from '../../../common/LoopCarriedVariables';
+import { dataPortIds } from '../../../common/FlowVariables';
+import { rowsFromResponse } from '../../../common/FlowVariablePresentation';
+import { useFlowVariables } from '../node-dialog/useFlowVariables';
 
 interface StyledDialogProps {
     customWidth?: number;
@@ -115,15 +112,11 @@ export default function NodeOutputViewer({ onClose, open, nodeOutputs, workflowI
     const portId = portIds.includes(selectedPortId) ? selectedPortId : (portIds[0] ?? "");
     const portData = portId ? nodeOutputs[portId] : undefined;
 
-    const flowVariables = React.useMemo(() => {
-        if (nodeId && workflowSnapshot && nodeToOutputsMap) {
-            return flowVariableDisplayForNode(nodeId, {
-                ...workflowSnapshot,
-                nodeToOutputs: nodeToOutputsMap,
-            }, nodeOutputs);
-        }
-        return { rows: flowVariableRows(ownFlowVariables(nodeOutputs), {}), conflicts: [] };
-    }, [nodeId, workflowSnapshot, nodeToOutputsMap, nodeOutputs]);
+    // The server works out what the node set and inherited (the editor does not merge flow variables itself).
+    const flowVariablesState = useFlowVariables(workflowSnapshot as never, nodeId, nodeToOutputsMap as never);
+    const flowVariableRows = React.useMemo(
+        () => (flowVariablesState.status === 'ready' ? rowsFromResponse(flowVariablesState.response) : []),
+        [flowVariablesState]);
     const [dialogSize, setDialogSize] = React.useState(defaultDialogSize);
     const [isResizing, setIsResizing] = React.useState(false);
     const [isMaximized, setIsMaximized] = React.useState(false);
@@ -248,7 +241,7 @@ export default function NodeOutputViewer({ onClose, open, nodeOutputs, workflowI
                             // so it sticks out of the tab. This one takes up room inside the tab label.
                             <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
                                 Flow Variables
-                                {flowVariables.rows.length > 0 && (
+                                {flowVariableRows.length > 0 && (
                                     <Box
                                         component="span"
                                         sx={{
@@ -265,7 +258,7 @@ export default function NodeOutputViewer({ onClose, open, nodeOutputs, workflowI
                                             bgcolor: 'primary.main',
                                             color: 'primary.contrastText',
                                         }}>
-                                        {flowVariables.rows.length}
+                                        {flowVariableRows.length}
                                     </Box>
                                 )}
                             </Box>
@@ -303,7 +296,11 @@ export default function NodeOutputViewer({ onClose, open, nodeOutputs, workflowI
                     </Box>
                 )}
                 {activeTab === FLOW_VARIABLES_TAB && (
-                    <FlowVariablesView rows={flowVariables.rows} conflicts={flowVariables.conflicts} />
+                    <FlowVariablesView
+                        rows={flowVariableRows}
+                        conflicts={flowVariablesState.status === 'ready' ? flowVariablesState.response.conflicts : []}
+                        status={flowVariablesState.status}
+                        errorMessage={flowVariablesState.status === 'error' ? flowVariablesState.message : undefined} />
                 )}
             </DialogContent>
             {!isMaximized && <ResizeHandle onMouseDown={handleResizeStart} />}

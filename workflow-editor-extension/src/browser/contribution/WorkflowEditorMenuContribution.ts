@@ -47,6 +47,10 @@ export class WorkflowEditorMenuContribution implements MenuContribution {
             order: '1'
         });
         registry.registerMenuAction(WorkflowEditorContextMenu.EXECUTION, {
+            commandId: WorkflowEditorCommands.VIEW_NODE_OUTPUTS.id,
+            order: '1_1'
+        });
+        registry.registerMenuAction(WorkflowEditorContextMenu.EXECUTION, {
             commandId: WorkflowEditorCommands.SCHEDULE_WORKFLOW.id,
             order: '2'
         });

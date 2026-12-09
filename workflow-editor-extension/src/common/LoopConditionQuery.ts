@@ -7,8 +7,10 @@
 import { formatQuery } from 'react-querybuilder/formatQuery';
 import { parseCEL } from 'react-querybuilder/parseCEL';
 import type { LiteralType } from './LoopConditionRules';
+import { choiceDescription } from './FlowVariablePresentation';
+import type { FlowVariableChoice, FlowVariableValueType } from './FlowVariablePresentation';
 
-export const DEFAULT_LOOP_CONDITION = 'vars["hasMore"] == true';
+export const DEFAULT_LOOP_CONDITION = 'vars["iteration"] < 5';
 
 export const SUPPORTED_SHAPE =
     'Nested and/or groups, group negation, and supported comparisons over flow variables and literals.';
@@ -124,6 +126,77 @@ export function builderFieldsForQuery(query: LoopConditionGroup): LoopConditionB
         valueEditorType: literalType === 'boolean' ? 'checkbox' : 'text',
         ...(literalType === 'integer' || literalType === 'double' ? { inputType: 'number' as const } : {}),
     }));
+}
+
+/** A builder field enriched with what the editor knows about the flow variable. */
+export interface TypedBuilderField extends LoopConditionBuilderField {
+    fieldType: FlowVariableValueType;
+    /** Shown beside the name in the picker (type and last known value). */
+    description?: string;
+}
+
+/**
+ * The fields of the builder: every suggested flow variable plus every name already used by the condition. A literal
+ * already in the condition decides the editor of its field; otherwise the type of the last known value does.
+ */
+export function builderFieldsWithChoices(
+    query: LoopConditionGroup,
+    choices: ReadonlyArray<FlowVariableChoice>,
+): TypedBuilderField[] {
+    const fromQuery = new Map(builderFieldsForQuery(query).map((field) => [field.name, field]));
+    const known = new Map(choices.map((choice) => [choice.name, choice]));
+    const typeOfQueryField = (field: LoopConditionBuilderField): FlowVariableValueType =>
+        field.valueEditorType === 'checkbox' ? 'boolean' : field.inputType === 'number' ? 'number' : 'string';
+    const typed = (field: LoopConditionBuilderField): TypedBuilderField => {
+        const choice = known.get(field.name);
+        return { ...field, fieldType: typeOfQueryField(field), ...(choice ? { description: choiceDescription(choice) } : {}) };
+    };
+    const fromChoices = choices.map((choice): TypedBuilderField => {
+        const field = fromQuery.get(choice.name);
+        if (field) return typed(field);
+        return {
+            name: choice.name,
+            label: choice.name,
+            valueEditorType: choice.type === 'boolean' ? 'checkbox' : 'text',
+            ...(choice.type === 'number' ? { inputType: 'number' as const } : {}),
+            fieldType: choice.type,
+            description: choiceDescription(choice),
+        };
+    });
+    const extra = [...fromQuery.values()].filter((field) => !known.has(field.name)).map(typed);
+    return [...fromChoices, ...extra];
+}
+
+/**
+ * After the user edits the query: a rule whose variable was just changed starts with a value and literal type that
+ * suit the new variable (false / 0 / empty text), and a number typed with decimals becomes a decimal literal.
+ * Rules the user did not re-target keep their literal types.
+ */
+export function adaptRulesToFields(
+    next: LoopConditionGroup,
+    previous: LoopConditionGroup,
+    fields: ReadonlyArray<TypedBuilderField>,
+): LoopConditionGroup {
+    const typeOf = (name: string): FlowVariableValueType => fields.find((field) => field.name === name)?.fieldType ?? 'unknown';
+    return {
+        ...next,
+        rules: next.rules.map((item, index) => {
+            const before = previous.rules[index];
+            if (isQueryGroup(item)) {
+                return adaptRulesToFields(item, isQueryGroup(before) ? before : { combinator: 'and', rules: [] }, fields);
+            }
+            const retargeted = before !== undefined && !isQueryGroup(before) && before.field !== item.field;
+            const type = typeOf(item.field);
+            if (retargeted && type !== 'unknown') {
+                const reset = { boolean: { value: false, literalType: 'boolean' }, number: { value: 0, literalType: 'integer' }, string: { value: '', literalType: 'string' } }[type];
+                return { ...item, ...reset, literalType: reset.literalType as LiteralType };
+            }
+            if (!retargeted && type === 'number' && item.literalType === 'integer' && item.value !== '' && Number.isFinite(Number(item.value)) && !Number.isInteger(Number(item.value))) {
+                return { ...item, literalType: 'double' as LiteralType };
+            }
+            return item;
+        }),
+    };
 }
 
 /** Parse a single-rule query for compact node summaries. */

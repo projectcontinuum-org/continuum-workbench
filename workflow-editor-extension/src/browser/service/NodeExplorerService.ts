@@ -1,6 +1,7 @@
 import { injectable } from "@theia/core/shared/inversify";
 import { INodeExplorerTreeItem } from "@continuum/core";
 import { nodeExplorerApi, reply, requireOk } from "./ApiClients";
+import { DefinitionLookupError } from "../../common/NodeDefinitionRefresh";
 
 @injectable()
 export default class NodeExplorerService {
@@ -22,6 +23,25 @@ export default class NodeExplorerService {
             throw new Error(`Documentation not found: ${response.status} ${response.statusText}`);
         }
         return response.data;
+    }
+
+    /** The complete registered definition of one node by exact id; `undefined` when none is registered (404). Rejects on any other failure. */
+    async getNodeDefinition(nodeId: string): Promise<Record<string, any> | undefined> {
+        const response = await reply(nodeExplorerApi.getNodeDefinition({ nodeId }));
+        if (response.status === 404) {
+            return undefined;
+        }
+        if (!response.ok) {
+            throw new DefinitionLookupError(response.status, `Failed to load the node definition: ${response.status} ${response.statusText}`);
+        }
+        return response.data as unknown as Record<string, any>;
+    }
+
+    /** Whether each node type id is live, expired or unregistered, in one request. Rejects on any non-2xx. */
+    async getNodeAvailability(nodeIds: string[]): Promise<Array<{ nodeId: string; status: string }>> {
+        const response = await reply(nodeExplorerApi.getNodeAvailability({ nodeAvailabilityRequest: { nodeIds } }));
+        requireOk(response, 'check node availability');
+        return (response.data as unknown as { nodes: Array<{ nodeId: string; status: string }> }).nodes;
     }
 
     async search(query: string): Promise<INodeExplorerTreeItem[]> {

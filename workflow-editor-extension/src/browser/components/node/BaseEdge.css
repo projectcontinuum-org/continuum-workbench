@@ -28,3 +28,25 @@
     stroke-linecap: round;
     fill: none;
 }
+
+/* Invisible wide band: the edge group receives the click, so selection works near the line. */
+.react-flow__edge .continuum-edge__hit-area {
+    pointer-events: stroke;
+    cursor: pointer;
+}
+
+/* Hover: thicker, fully opaque line (keeps the status colour and dash pattern). */
+.react-flow__edge:hover .react-flow__edge-path {
+    stroke-width: 4;
+    stroke-opacity: 1;
+}
+
+/* Selected: distinct colour and a thicker line; the high-contrast tone reads on light and dark themes. */
+.react-flow__edge.selected .react-flow__edge-path,
+.react-flow__edge.selected:hover .react-flow__edge-path,
+.react-flow__edge.selected.loop-scoped-edge .react-flow__edge-path:not(.continuum-edge--delivered):not(.continuum-edge--broken) {
+    stroke: var(--mui-palette-warning-main, #ed6c02);
+    stroke-width: 4;
+    stroke-opacity: 1;
+    filter: drop-shadow(0 0 3px var(--mui-palette-warning-main, #ed6c02));
+}

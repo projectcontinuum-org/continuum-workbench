@@ -61,3 +61,9 @@ test('the fence is longer than any backtick run in the content', () => {
 test('a read error is reported with the path', () => {
     assert.equal(formatActiveFile({ path: 'ws/x.bin', error: 'too big' }), 'File: ws/x.bin\n\nThe content could not be read: too big');
 });
+
+test('a saved file that wraps the workflow with cached run results is summarized like the bare workflow', () => {
+    const wrapped = JSON.stringify({ nodeToOutputsMap: { t: { outputs: { data: {} } } }, workflow: JSON.parse(cwf) });
+    assert.deepEqual(summarizeWorkflow(wrapped), summarizeWorkflow(cwf));
+    assert.doesNotMatch(formatActiveFile({ path: 'ws/render.cwf', content: wrapped }), /nodeToOutputsMap/);
+});

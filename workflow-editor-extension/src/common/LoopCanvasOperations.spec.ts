@@ -84,6 +84,22 @@ describe('deleteSelectedGraph', () => {
 });
 
 describe('moveDraggedNode', () => {
+    it('keeps display-only fields of the dragged canvas copy out of the stored node', () => {
+        const nodes: NodeLike[] = [
+            { id: 'a', type: 'BaseNode', position: { x: 0, y: 0 }, data: { collapsed: false } },
+            { id: 'b', type: 'BaseNode', position: { x: 50, y: 0 }, data: { collapsed: false } },
+        ];
+        const dragged = {
+            ...nodes[0],
+            position: { x: 10, y: 20 },
+            data: { collapsed: false, status: 'RUNNING', nodeProgress: { progressPercentage: 40 }, resizeMinWidth: 240 },
+        } as unknown as NodeLike;
+        const result = moveDraggedNode(nodes, [], dragged, nodes.map((node) => ({ ...node })));
+        const moved = result.nodes.find((node) => node.id === 'a');
+        assert.deepEqual(moved?.position, { x: 10, y: 20 });
+        assert.deepEqual(moved?.data, { collapsed: false });
+    });
+
     for (const [direction, absoluteDropPosition] of [
         ['right', { x: 540, y: 120 }],
         ['below', { x: 100, y: 360 }],

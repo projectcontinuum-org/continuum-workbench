@@ -7,6 +7,9 @@ import assert from 'node:assert/strict';
 import {
     conditionSummary,
     conditionShortFormat,
+    LOOP_COLLAPSED_MIN_WIDTH,
+    LOOP_COLLAPSED_WIDTH,
+    LOOP_HEADER_WIDTH_PARTS,
     loopCollapsedWidth,
     loopConditionChipText,
     loopIterationCountLabel,
@@ -187,8 +190,18 @@ describe('conditionShortFormat', () => {
 });
 
 describe('loopCollapsedWidth', () => {
-    it('shrinks wide loops and keeps narrow ones', () => {
-        assert.equal(loopCollapsedWidth(1100), 300);
-        assert.equal(loopCollapsedWidth(260), 260);
+    it('the minimum is the sum of the named header parts', () => {
+        assert.equal(LOOP_COLLAPSED_MIN_WIDTH, Object.values(LOOP_HEADER_WIDTH_PARTS).reduce((a, b) => a + b, 0));
+        assert.ok(LOOP_COLLAPSED_MIN_WIDTH > 300);
+    });
+    it('shrinks wide loops to the preferred width', () => {
+        assert.equal(loopCollapsedWidth(1100), LOOP_COLLAPSED_WIDTH);
+    });
+    it('never goes below the minimum: a smaller stored width is lifted for display', () => {
+        assert.equal(loopCollapsedWidth(260), LOOP_COLLAPSED_MIN_WIDTH);
+        assert.equal(loopCollapsedWidth(0), LOOP_COLLAPSED_MIN_WIDTH);
+    });
+    it('keeps a width between the minimum and the preferred width', () => {
+        assert.equal(loopCollapsedWidth(LOOP_COLLAPSED_MIN_WIDTH + 1), Math.min(LOOP_COLLAPSED_MIN_WIDTH + 1, LOOP_COLLAPSED_WIDTH));
     });
 });

@@ -10,6 +10,8 @@ const DEBOUNCE_MS = 500;
 export interface ConditionValidationContextValue {
     workflow?: IWorkflow;
     loopId?: string;
+    /** The editor's stored outputs, sent to the server so it can list the flow variables the condition can name. */
+    flowVariableOutputs?: Record<string, Record<string, unknown> | undefined>;
 }
 
 export interface UseConditionValidationResult {

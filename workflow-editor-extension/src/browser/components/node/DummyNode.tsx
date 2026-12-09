@@ -2,6 +2,7 @@ import * as React from "react";
 import { IBaseNodeData } from "@continuum/core";
 import "./BaseNode.css";
 import { Box, CircularProgress, Grid, Tooltip, Typography } from "@mui/material";
+import { displayedNodeStatus } from "../../../common/ExecutionStatusPresentation";
 import DynamicIcon from "../utils/DynamicIcon";
 import { isNodeWorking, NodeStatusBadge, nodeStatusColor, nodeStatusLabel } from "./NodeStatusPresentation";
 
@@ -10,6 +11,7 @@ import { isNodeWorking, NodeStatusBadge, nodeStatusColor, nodeStatusLabel } from
  * Used for drag preview overlay where ReactFlow context is not available.
  */
 export default function DummyNode(props: IBaseNodeData) {
+    const status = displayedNodeStatus(props.status);
     return (
         <Grid
             container
@@ -90,17 +92,17 @@ export default function DummyNode(props: IBaseNodeData) {
                                     </Typography>
                                 </Tooltip>
                             )}
-                            {props.status && (
+                            {status && (
                                 <Typography
                                     variant="caption"
-                                    sx={{ display: 'block', color: nodeStatusColor(props.status), fontWeight: 500 }}
+                                    sx={{ display: 'block', color: nodeStatusColor(status), fontWeight: 500 }}
                                 >
-                                    {nodeStatusLabel(props.status)}
+                                    {nodeStatusLabel(status)}
                                 </Typography>
                             )}
                         </Box>
 
-                        {isNodeWorking(props.status) && (
+                        {isNodeWorking(status) && (
                             <Box className="progress">
                                 <CircularProgress
                                     size={28}
@@ -112,9 +114,9 @@ export default function DummyNode(props: IBaseNodeData) {
                             </Box>
                         )}
 
-                        {!isNodeWorking(props.status) && (
+                        {!isNodeWorking(status) && (
                             <Box className="status-badge">
-                                <NodeStatusBadge status={props.status} />
+                                <NodeStatusBadge status={status} />
                             </Box>
                         )}
                     </Box>

@@ -1,3 +1,5 @@
+import { allInputsConnected } from '../../../common/NodePlayPresentation';
+import { settingsDialogResetOffer } from '../../../common/PartialRunMessages';
 import "reactflow/dist/base.css";
 import './WorkflowEditor.css';
 
@@ -17,6 +19,23 @@ import { LOOP_NODE_MODEL } from '../../../common/LoopTopology';
 import { LoopDeleteChoice } from '../../../common/LoopCanvasOperations';
 import { useLoopCanvas } from './useLoopCanvas';
 import { LoopCanvasNodeProvider } from './LoopCanvasNode';
+import { NodeRunProvider } from './NodeRunContext';
+import { useEditorRun } from './useEditorRun';
+import { useNodeAvailabilityWarning } from './useNodeAvailabilityWarning';
+import UnavailableNodesBanner from './UnavailableNodesBanner';
+import { NodeAvailabilityProvider } from './NodeAvailabilityContext';
+import { unavailableLabelsByModel } from '../../../common/NodeAvailabilityWarning';
+import RunStatusPanel from './RunStatusPanel';
+import EditorOutputDialog from './EditorOutputDialog';
+import WorkflowNodeDefinitionRefresher from '../../service/WorkflowNodeDefinitionRefresher';
+import { runBlockedMessage, unregisteredModels } from '../../../common/NodeDefinitionRefresh';
+import { fullRunBlock } from '../../../common/UnregisteredNodeBlock';
+import type { PreparedNodes } from './useEditorRun';
+import { isEditorLocked } from '../../../common/EditorLock';
+import { withoutRunFieldsOf, withoutRunFieldsOfEdges } from '../../../common/NodeRunData';
+import type { PartialRunCache } from '../../../common/PartialRunCache';
+import { canRequestStop, visibleRun } from '../../../common/EditorRunState';
+import { hasDeletableSelection, targetsOfAddedEdges } from '../../../common/EdgeDeletion';
 
 const edgeTypes = {
     BaseEdge
@@ -35,6 +54,19 @@ export interface WorkflowEditorProps {
     onRunFailure?: (message: string)=>void,
     onTopologyError?: (message: string) => void,
     onConfirmLoopDelete?: (loopCount: number) => Promise<LoopDeleteChoice | undefined>,
+    /** A Play was refused before any request: an earlier node has no result yet. */
+    /** The platform refused to start the partial run; the message is safe to show. */
+    onPlayRejected?: (message: string) => void,
+    onPlayWarnings?: (warnings: string[]) => void,
+    onPlayStopError?: (message: string) => void,
+    /** The final status of the run could not be confirmed. */
+    onRunUnconfirmed?: (message: string) => void,
+    /** Results restored from the saved file; read once, when the editor mounts. */
+    initialRunCache?: PartialRunCache,
+    /** The results changed (a run settled or a node was reset); the owner keeps them with the saved workflow. */
+    onRunCacheChange?: (cache: PartialRunCache) => void,
+    /** Refreshed node definitions are about to replace the editor's nodes; lets the owner adopt them without counting them as an edit. */
+    onDefinitionsRefreshed?: (nodes: IWorkflow['nodes']) => void,
 }
 
 export interface WorkflowEditorRef {
@@ -42,9 +74,17 @@ export interface WorkflowEditorRef {
     openNodeSettings: () => void;
     openScheduleDialog: (initialTab?: 0 | 1) => void;
     deleteSelectedNodes: () => void;
+    /** Full Reset of the given nodes and everything after them (used when edges are added from outside the canvas). */
+    resetNodes: (nodeIds: ReadonlyArray<string>) => void;
+    /** True while a run owns the editor; edits through the widget's commands must be refused. */
+    isLocked: () => boolean;
+    /** Opens the output viewer of the last run for a node; no effect when it has none. */
+    openNodeOutputs: (nodeId: string) => void;
+    /** Whether the last run holds outputs for the node. */
+    hasNodeOutputs: (nodeId: string) => boolean;
 }
 
-const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ workflow, onChange, onContextMenu, onHistoryChange, onRunSuccess, onRunFailure, onTopologyError, onConfirmLoopDelete }, ref) => {
+const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ workflow, onChange, onContextMenu, onHistoryChange, onRunSuccess, onRunFailure, onTopologyError, onConfirmLoopDelete, onPlayRejected, onPlayWarnings, onPlayStopError, onRunUnconfirmed, initialRunCache, onRunCacheChange, onDefinitionsRefreshed }, ref) => {
     const reactFlowRef = useRef<HTMLDivElement | null>(null);
     const workflowService = React.useMemo(() => new WorkflowService(), []);
     const [flowEdges, setFlowEdges] = React.useState(workflow.edges);
@@ -70,13 +110,6 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
         setFlowEdges((edges) => applyEdgeChanges(changes, edges));
     },[setFlowEdges]);
 
-    const onNodeConnect = useCallback((connection: Connection) => {
-        // console.log("onNodeConnect");
-        setFlowEdges((edges) => addEdge(connection, edges));
-        // Record history when edge is added
-        onHistoryChange?.();
-    },[setFlowEdges, onHistoryChange]);
-
     const onNodesDelete = useCallback(() => {
         // Record history when nodes are deleted
         onHistoryChange?.();
@@ -87,8 +120,76 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
         onHistoryChange?.();
     }, [onHistoryChange]);
 
+    const nodesRef = useRef(flowNodes);
+    nodesRef.current = flowNodes;
+    const availability = useNodeAvailabilityWarning(flowNodes);
+    const definitionRefresher = React.useMemo(() => new WorkflowNodeDefinitionRefresher(), []);
+    /**
+     * Before a run starts: every node's definition must be current. One failed lookup refuses the start and nothing is
+     * applied; on success the refreshed nodes replace the editor's (without counting as a user edit by themselves).
+     */
+    const refreshForRun = React.useCallback(async (): Promise<PreparedNodes | { error: string }> => {
+        // Warning only: the availability check runs alongside and never delays or blocks the run.
+        availability.checkNow();
+        const result = await definitionRefresher.refresh(nodesRef.current, 'all-or-nothing');
+        if (!result.ok) {
+            return { error: runBlockedMessage(result.failures) };
+        }
+        if (result.changed) {
+            onDefinitionsRefreshed?.(result.nodes as IWorkflow['nodes']);
+            setFlowNodes(result.nodes as typeof flowNodes);
+        }
+        return { nodes: result.nodes as IWorkflow['nodes'], unregistered: unregisteredModels(result.failures) };
+    }, [definitionRefresher, onDefinitionsRefreshed, availability.checkNow]);
+
+    const editorRun = useEditorRun({
+        prepareNodes: refreshForRun,
+        nodes: flowNodes,
+        edges: flowEdges,
+        workflowMeta: { version: workflow.version, name: workflow.name },
+        onPlayRejected, onPlayWarnings, onPlayStopError, onRunUnconfirmed,
+        initialCache: initialRunCache, onCacheChange: onRunCacheChange,
+        onScopeReset: (nodeIds) => {
+            setFlowNodes((nodes) => withoutRunFieldsOf(nodes, nodeIds) as typeof nodes);
+            setFlowEdges((edges) => withoutRunFieldsOfEdges(edges, nodeIds) as typeof edges);
+        },
+    });
+    const isLocked = isEditorLocked({ activeWorkflow: isActive, runState: editorRun.runState });
+    const nodeRun = React.useMemo(() => ({
+        isLocked,
+        play: (nodeId: string) => { void editorRun.playNode(nodeId); },
+        hasOutputs: editorRun.hasOutputs,
+        openOutputs: editorRun.openOutputs,
+        canReset: editorRun.canReset,
+        reset: editorRun.resetNode,
+        inputsConnected: (nodeId: string) => allInputsConnected(nodeId, flowNodes, flowEdges),
+    }), [flowNodes, flowEdges, isLocked, editorRun.playNode, editorRun.hasOutputs, editorRun.openOutputs, editorRun.canReset, editorRun.resetNode]);
+    // The offline icon of a node reuses the banner's availability result; no extra request.
+    const nodeAvailability = React.useMemo(() => {
+        const labels = unavailableLabelsByModel(availability.entries);
+        const modelById = new Map(flowNodes.map((n) => [n.id, n.data?.nodeModel as string | undefined]));
+        return (nodeId: string) => {
+            const model = modelById.get(nodeId);
+            return model === undefined ? undefined : labels.get(model);
+        };
+    }, [availability.entries, flowNodes]);
+    const isLockedRef = useRef(isLocked);
+    isLockedRef.current = isLocked;
+    const shownRun = visibleRun(editorRun.runState);
+
     const onRun = React.useCallback(async () => {
-        console.log({ flowNodes, flowEdges });
+        if (isLockedRef.current) return;
+        const prepared = await refreshForRun();
+        if ('error' in prepared) {
+            onRunFailure?.(prepared.error);
+            return;
+        }
+        // The platform cannot run a node type that is not registered and would wait for it: refuse the start.
+        const unregisteredBlock = fullRunBlock(prepared.nodes, prepared.unregistered);
+        if (unregisteredBlock) {
+            onRunFailure?.(unregisteredBlock);
+            return;
+        }
         let workflowId: string;
         try {
             const response = await workflowService.activateWorkflow({
@@ -96,7 +197,7 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
                 name: workflow.name,
                 active: true,
                 edges: flowEdges,
-                nodes: flowNodes,
+                nodes: prepared.nodes as typeof flowNodes,
             });
             workflowId = response.workflowId;
         } catch (error) {
@@ -107,7 +208,7 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
             return;
         }
         onRunSuccess?.(workflowId);
-    }, [flowEdges, flowNodes, onRunSuccess, onRunFailure]);
+    }, [flowEdges, refreshForRun, onRunSuccess, onRunFailure]);
 
     const onOpenScheduleMenu = React.useCallback((event: React.MouseEvent<HTMLElement>) => {
         setScheduleMenuAnchor(event.currentTarget);
@@ -150,6 +251,10 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
         }
     }, [selectedNode]);
 
+    // The last known results (live run merged with the restored cache) are sent to the server for the loop condition's variable picker.
+    const outputsPreviewRef = useRef(editorRun.outputsPreview);
+    outputsPreviewRef.current = editorRun.outputsPreview;
+
     const openNodeSettings = React.useCallback((nodeId?: string) => {
         const selected = nodeId
             ? flowNodes.find((node) => node.id === nodeId)
@@ -168,20 +273,41 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
                 isLoop,
                 validationWorkflow: { ...workflow, nodes: flowNodes, edges: flowEdges },
                 validationNodeId: selected.id,
+                flowVariableOutputs: isLoop ? outputsPreviewRef.current?.nodeToOutputsMap as never : undefined,
             });
             setSelectedNode(selected);
         }
     }, [flowNodes, flowEdges, workflow, onNodeDialogClose, onNodeDialogSaved]);
+
+    // A node that holds a result (the state in which its header offers Reset) cannot be edited until it is reset.
+    const nodeHoldsResult = nodeDialogProps?.validationNodeId !== undefined && editorRun.canReset(nodeDialogProps.validationNodeId);
+
+    const onNodeConnect = useCallback((connection: Connection) => {
+        const stale = targetsOfAddedEdges([connection], flowEdges, new Set(flowNodes.map((node) => node.id)));
+        setFlowEdges((edges) => addEdge(connection, edges));
+        // The reset's clean-up is queued after the new edge, so it applies to the graph that includes it.
+        if (stale.length > 0) editorRun.resetNodes(stale);
+        // Record history when edge is added
+        onHistoryChange?.();
+    },[setFlowEdges, onHistoryChange, flowEdges, flowNodes, editorRun.resetNodes]);
+
+    // "Reset node" in the dialog is the node's own Reset; the dialog stays open and turns editable once the result is gone.
+    const resetOffer = settingsDialogResetOffer({ isLocked, holdsResult: nodeHoldsResult });
+    const resetDialogNode = useCallback(() => {
+        if (nodeDialogProps?.validationNodeId !== undefined) editorRun.resetNode(nodeDialogProps.validationNodeId);
+    }, [nodeDialogProps?.validationNodeId, editorRun.resetNode]);
 
     const loopCanvas = useLoopCanvas({
         nodes: flowNodes,
         edges: flowEdges,
         setNodes: setFlowNodes,
         setEdges: setFlowEdges,
-        isActive,
+        isActive: isLocked,
+        runState: editorRun.displayState,
         onHistoryChange,
         onTopologyError,
         onConfirmLoopDelete,
+        onEdgesRemoved: editorRun.resetNodes,
         onOpenSettings: openNodeSettings,
     });
 
@@ -191,7 +317,11 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
         openNodeSettings,
         openScheduleDialog,
         deleteSelectedNodes: () => { void loopCanvas.deleteSelectedNodes(); },
-    }), [loopCanvas.deleteSelectedNodes, onRun, openNodeSettings, openScheduleDialog]);
+        resetNodes: editorRun.resetNodes,
+        isLocked: () => isLockedRef.current,
+        openNodeOutputs: editorRun.openOutputs,
+        hasNodeOutputs: editorRun.hasOutputs,
+    }), [editorRun.hasOutputs, editorRun.openOutputs, editorRun.resetNodes, loopCanvas.deleteSelectedNodes, onRun, openNodeSettings, openScheduleDialog]);
 
     const onNodeClick = React.useCallback((event: React.MouseEvent, clickedNode: Node<IBaseNodeData>) => {
         if (event.detail === 2) {
@@ -216,21 +346,24 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
 
     const onCanvasKeyDown = React.useCallback((event: React.KeyboardEvent) => {
         const target = event.target as HTMLElement;
-        if (isActive || nodeDialogProps || (event.key !== 'Backspace' && event.key !== 'Delete')
+        if (isLocked || nodeDialogProps || (event.key !== 'Backspace' && event.key !== 'Delete')
             || target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]')) {
             return;
         }
-        if (!flowNodes.some((node) => node.selected)) return;
+        if (!hasDeletableSelection(flowNodes, flowEdges)) return;
         event.preventDefault();
         event.stopPropagation();
         void loopCanvas.deleteSelectedNodes();
-    }, [flowNodes, isActive, loopCanvas.deleteSelectedNodes, nodeDialogProps]);
+    }, [flowNodes, flowEdges, isLocked, loopCanvas.deleteSelectedNodes, nodeDialogProps]);
 
     return (
         <Box
             onKeyDown={onCanvasKeyDown}
             sx={{
                 display: "flex",
+                // Column: the unavailable-nodes banner is an in-flow strip above the canvas, so it can never
+                // cover the top-right run controls that live inside the canvas.
+                flexDirection: "column",
                 flexGrow: 1,
                 bgcolor: "transparent",
                 p: 0,
@@ -241,7 +374,11 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
                 right: 0,
                 top: 0
             }}>
+            <UnavailableNodesBanner entries={availability.entries} onRefresh={availability.checkNow} checking={availability.checking} checkFailed={availability.checkFailed}/>
             <LoopCanvasNodeProvider value={loopCanvas.nodeContext}>
+            <NodeRunProvider value={nodeRun}>
+            <NodeAvailabilityProvider value={nodeAvailability}>
+            <Box sx={{ flex: "1 1 0", minHeight: 0, position: "relative" }}>
             <ReactFlow
                 ref={reactFlowRef}
                     nodes={loopCanvas.displayNodes}
@@ -254,8 +391,10 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
                     onNodeDragStop={loopCanvas.onNodeDragStop}
                 onNodesDelete={onNodesDelete}
                 onEdgesDelete={onEdgesDelete}
-                onEdgesChange={!isActive ? onEdgesChange : undefined}
-                onConnect={!isActive ? onNodeConnect: undefined}
+                onEdgesChange={!isLocked ? onEdgesChange : undefined}
+                onConnect={!isLocked ? onNodeConnect: undefined}
+                nodesDraggable={!isLocked}
+                nodesConnectable={!isLocked}
                 isValidConnection={loopCanvas.isValidConnection}
                 nodeTypes={loopCanvas.nodeTypes}
                 edgeTypes={edgeTypes}
@@ -268,7 +407,7 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
                 <Controls />
                 <Panel position="bottom-center">
                     <ButtonGroup variant="contained">
-                        <Button onClick={onRun} endIcon={<SendIcon />}>Run</Button>
+                        <Button data-testid="run-workflow-button" disabled={isLocked} onClick={onRun} endIcon={<SendIcon />}>Run</Button>
                         <Button
                             size="small"
                             aria-label="schedule workflow options"
@@ -288,18 +427,35 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
                         <MenuItem onClick={() => openScheduleDialog(1)}>Manage Schedules...</MenuItem>
                     </Menu>
                 </Panel>
-                {isActive && <Panel position="top-right">
-                    <IconButton aria-label="delete">
-                        <LockClockIcon />
-                    </IconButton>
+                {isLocked && <Panel position="top-right">
+                    {shownRun?.kind === 'running' || editorRun.runState.kind === 'starting'
+                        ? <RunStatusPanel
+                            status={shownRun?.kind === 'running' ? shownRun.status : 'PENDING'}
+                            canStop={canRequestStop(editorRun.runState)}
+                            unconfirmed={shownRun?.kind === 'running' && shownRun.unconfirmed}
+                            onStop={editorRun.stop}
+                            onTerminate={editorRun.terminate}
+                            onUnlock={editorRun.unlock}/>
+                        : <IconButton aria-label="delete">
+                            <LockClockIcon />
+                        </IconButton>}
                 </Panel>}
             </ReactFlow>
+            </Box>
+            </NodeAvailabilityProvider>
+            </NodeRunProvider>
             </LoopCanvasNodeProvider>
             {nodeDialogProps && <NodeDialog
                 {...nodeDialogProps!!}
                 onSave={onNodeDialogSaved}
                 onClose={onNodeDialogClose}
-                readOnly={isActive}/>}
+                readOnly={isLocked || nodeHoldsResult}
+                readOnlyNotice={resetOffer.notice}
+                onResetNode={resetOffer.canReset ? resetDialogNode : undefined}/>}
+            <EditorOutputDialog
+                nodeId={editorRun.outputsNodeId}
+                source={editorRun.outputsPreview}
+                onClose={editorRun.closeOutputs}/>
             {scheduleDialogState.open && <ScheduleWorkflowDialog
                 open={scheduleDialogState.open}
                 workflowName={workflow.name}

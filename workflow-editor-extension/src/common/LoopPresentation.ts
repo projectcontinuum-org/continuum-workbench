@@ -9,11 +9,34 @@ import { MAX_LOOP_NESTING_LEVEL } from './LoopTint';
 export { loopTintColor } from './LoopTint';
 
 export const LOOP_COLLAPSED_HEIGHT = 112;
-export const LOOP_COLLAPSED_WIDTH = 300;
+/**
+ * Widths (px) of the parts of a collapsed loop's header, worst case, taken from the header styles:
+ * border + padding, icon and a long id (`#loop-12`), the status badge with its longest label and an iteration count
+ * ("Not requested (99/100)"), the offline warning icon, collapse/expand, view-outputs + play/reset, settings, and the gaps between them.
+ */
+export const LOOP_HEADER_WIDTH_PARTS = {
+    frameAndPadding: 25,
+    identityIconAndId: 83,
+    identityToActionsGap: 8,
+    statusBadgeWithLabel: 150,
+    collapseButton: 30,
+    runActions: 54,
+    offlineIcon: 24,
+    settingsButton: 30,
+    actionGaps: 12,
+} as const;
 
-/** A collapsed Loop shrinks in width too, but never grows beyond its expanded width. */
+/** Narrowest a collapsed loop may be drawn: everything in the header fits inside the box in every state. */
+export const LOOP_COLLAPSED_MIN_WIDTH = Object.values(LOOP_HEADER_WIDTH_PARTS).reduce((sum, part) => sum + part, 0);
+/** Preferred width of a collapsed loop (never below the minimum). */
+export const LOOP_COLLAPSED_WIDTH = Math.max(LOOP_COLLAPSED_MIN_WIDTH, 400);
+
+/**
+ * A collapsed loop is drawn at its preferred width, but never narrower than the header needs and never wider than its
+ * expanded width unless the header needs more. A stored size below the minimum is lifted here, for display only.
+ */
 export function loopCollapsedWidth(expandedWidth: number): number {
-    return Math.min(expandedWidth, LOOP_COLLAPSED_WIDTH);
+    return Math.max(LOOP_COLLAPSED_MIN_WIDTH, Math.min(expandedWidth, LOOP_COLLAPSED_WIDTH));
 }
 
 export interface LoopNestingPresentation {

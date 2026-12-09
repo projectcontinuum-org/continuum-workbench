@@ -1,9 +1,9 @@
 import { IWorkflow } from "@continuum/core";
 import { IStartWorkflowResponse } from "@continuum/core";
 import { injectable } from "@theia/core/shared/inversify";
-import type { ContinuumWorkflowModel } from "../../generated/api-server";
+import type { ContinuumWorkflowModel, StartPartialWorkflowRequest } from "../../generated/api-server";
 import { requirePathSegment } from "../../common/SafeEncoding";
-import { readStartedWorkflowId, startNetworkFailure, StartWorkflowError } from "../../common/StartWorkflowResult";
+import { readStartedWorkflow, readStartedWorkflowId, startNetworkFailure, StartWorkflowError, type StartedWorkflow } from "../../common/StartWorkflowResult";
 import { NO_CONTENT_REQUEST_OPTIONS, reply, requireOk, workflowsApi } from "./ApiClients";
 
 @injectable()
@@ -22,6 +22,33 @@ export default class WorkflowService {
                 continuumWorkflowModel: workflow as unknown as ContinuumWorkflowModel,
             }));
             return { workflowId: await readStartedWorkflowId(response) };
+        } catch (error) {
+            if (error instanceof StartWorkflowError) {
+                throw error;
+            }
+            throw startNetworkFailure(error);
+        }
+    }
+
+    /**
+     * Starts a partial run: only the target node (or the whole loop it is in) runs, the nodes in front of it are
+     * taken from `nodeToOutputsMap`. Resolves with the new run's id and the server's warnings; rejects with a
+     * `StartWorkflowError` carrying the server's reason (for example the nodes that still lack a result).
+     */
+    async startPartialWorkflow(request: {
+        workflow: IWorkflow;
+        targetNodeId: string;
+        nodeToOutputsMap: StartPartialWorkflowRequest['nodeToOutputsMap'];
+    }): Promise<StartedWorkflow> {
+        try {
+            const response = await reply(workflowsApi.startPartialWorkflow({
+                startPartialWorkflowRequest: {
+                    workflow: request.workflow as unknown as ContinuumWorkflowModel,
+                    targetNodeId: request.targetNodeId,
+                    nodeToOutputsMap: request.nodeToOutputsMap,
+                },
+            }));
+            return await readStartedWorkflow(response);
         } catch (error) {
             if (error instanceof StartWorkflowError) {
                 throw error;

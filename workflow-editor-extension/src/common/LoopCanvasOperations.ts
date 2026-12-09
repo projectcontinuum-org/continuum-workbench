@@ -11,6 +11,7 @@ import {
     Point,
     toRelativePositionFromParentChain,
 } from './LoopTopology';
+import { LOOP_COLLAPSED_HEIGHT, LOOP_COLLAPSED_MIN_WIDTH } from './LoopPresentation';
 
 export type LoopDeleteChoice = 'delete-members' | 'keep-members';
 
@@ -33,7 +34,16 @@ export function moveDraggedNode<T extends NodeLike, E extends GraphLike['edges']
 ): { nodes: T[]; refused: boolean } {
     const graph = { nodes, edges };
     const before = startNodes.find((node) => node.id === draggedNode.id);
-    const currentNodes = nodes.map((node) => node.id === draggedNode.id ? draggedNode : node);
+    // Only where the node was dropped is taken from the dragged node. The dragged node is the canvas's display copy,
+    // which can carry display-only fields (run statuses, loop size hints) that must never reach the stored node.
+    const currentNodes = nodes.map((node) => node.id === draggedNode.id
+        ? {
+            ...node,
+            position: draggedNode.position,
+            positionAbsolute: draggedNode.positionAbsolute,
+            selected: (draggedNode as { selected?: boolean }).selected,
+        } as T
+        : node);
     const positionGraph = {
         nodes: currentNodes.map((node) => node.id === draggedNode.id
             ? { ...node, positionAbsolute: undefined }
@@ -72,6 +82,20 @@ function restoreMembership<T extends NodeLike>(nodes: T[], before?: T): T[] {
         : node);
 }
 
+/** An expanded loop is never smaller than its collapsed box, so collapsing never makes it grow and the header always fits. */
+export const LOOP_COLLAPSED_MIN_SIZE: LoopSize = { width: LOOP_COLLAPSED_MIN_WIDTH, height: LOOP_COLLAPSED_HEIGHT };
+
+/**
+ * The one clamp for a loop's size: at least the collapsed box and, when given, the member-derived minimum. Used for
+ * resizing and for displaying a saved size that is too small (the stored value is not rewritten).
+ */
+export function clampLoopSize(size: LoopSize, memberMinimum?: LoopSize): LoopSize {
+    return {
+        width: Math.max(size.width, LOOP_COLLAPSED_MIN_SIZE.width, memberMinimum?.width ?? 0),
+        height: Math.max(size.height, LOOP_COLLAPSED_MIN_SIZE.height, memberMinimum?.height ?? 0),
+    };
+}
+
 /** Returns the minimum expanded dimensions that keep every direct member inside the loop box. */
 export function loopMinimumSize(loopId: string, graph: GraphLike): LoopSize {
     const members = directMembers(loopId, graph);
@@ -80,7 +104,7 @@ export function loopMinimumSize(loopId: string, graph: GraphLike): LoopSize {
         (node.position?.x ?? 0) + nodeDimension(node.width, node.style?.width, 172)));
     const contentHeight = Math.max(0, ...memberNodes.map((node) =>
         (node.position?.y ?? 0) + nodeDimension(node.height, node.style?.height, 36)));
-    return { width: Math.max(240, contentWidth + 24), height: Math.max(120, contentHeight + 72) };
+    return clampLoopSize({ width: Math.max(240, contentWidth + 24), height: Math.max(120, contentHeight + 72) });
 }
 
 /** Use persisted expanded dimensions, but never let the member bounds overflow the rendered box. */
@@ -100,6 +124,11 @@ export function loopStoredSize(loopId: string, graph: GraphLike): LoopSize {
         width: nodeDimension(loop?.width, loop?.style?.width, 520),
         height: nodeDimension(loop?.height, loop?.style?.height, 320),
     };
+}
+
+/** The size an expanded loop is drawn at: its saved size, lifted to the collapsed minimum when that is larger. */
+export function loopExpandedDrawnSize(loopId: string, graph: GraphLike): LoopSize {
+    return clampLoopSize(loopStoredSize(loopId, graph));
 }
 
 /** Persists React Flow resize dimensions in both the node fields and its serialized style. */

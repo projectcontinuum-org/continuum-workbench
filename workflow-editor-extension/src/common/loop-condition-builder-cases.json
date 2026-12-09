@@ -1,5 +1,11 @@
 [
   {
+    "id": "default-iteration-less-than-5",
+    "text": "vars[\"iteration\"] < 5",
+    "fits": true,
+    "emitted": "vars[\"iteration\"] < 5"
+  },
+  {
     "id": "hasMore-equals-true",
     "text": "vars[\"hasMore\"] == true",
     "fits": true,

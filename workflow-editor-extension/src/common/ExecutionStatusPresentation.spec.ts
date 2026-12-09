@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    displayedNodeStatus,
     EDGE_STATUS_PRESENTATION,
     edgeStatusPresentation,
     NODE_STATUS_PRESENTATION,
@@ -41,13 +42,19 @@ test('skipped and cancelled nodes are shown as not run', () => {
     assert.equal(nodeStatusPresentation('CANCELLED').badge, 'cancelled');
 });
 
-test('a node left out of a partial run is shown as not requested, with no badge icon', () => {
+test('a node that was not requested is displayed with no status at all', () => {
+    assert.equal(displayedNodeStatus('NOT_REQUESTED'), undefined);
+    assert.equal(displayedNodeStatus('SUCCESS'), 'SUCCESS');
+    assert.equal(displayedNodeStatus(undefined), undefined);
+    assert.equal(nodeStatusClass('NOT_REQUESTED'), undefined);
+});
+
+test('the presentation table still describes a not requested node, as a status the canvas does not show', () => {
     const presentation = nodeStatusPresentation('NOT_REQUESTED');
     assert.equal(presentation.label, 'Not requested');
     assert.equal(presentation.color, 'text.disabled');
     assert.equal(presentation.badge, undefined);
     assert.equal(presentation.working, false);
-    assert.equal(nodeStatusClass('NOT_REQUESTED'), 'node-status--not_requested');
 });
 
 test('an unknown node status is shown as-is without a badge', () => {

@@ -10,6 +10,13 @@ export namespace WorkflowEditorCommands {
         iconClass: 'fa fa-play'
     };
 
+    export const VIEW_NODE_OUTPUTS: Command = {
+        id: 'workflow-editor.viewNodeOutputs',
+        label: 'View outputs',
+        category: WORKFLOW_EDITOR_CATEGORY,
+        iconClass: 'fa fa-table'
+    };
+
     export const SCHEDULE_WORKFLOW: Command = {
         id: 'workflow-editor.schedule',
         label: 'Schedule Workflow',
