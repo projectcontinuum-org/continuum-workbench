@@ -97,6 +97,27 @@ describe('request', () => {
     });
 });
 
+describe('request body the server accepts', () => {
+    it('fills the fields the server requires on nodes and edges and keeps given values', () => {
+        const q = buildFlowVariablesQuery(
+            { name: 'wf', version: 3, nodes: [{ id: 'a', type: 'x', selected: true, width: 5, data: { inputs: {} } }, { id: 'b' }], edges: [{ id: 'e', source: 'a', target: 'b', sourceHandle: 'out' }] },
+            'b', {});
+        const [a, b] = q.workflow.nodes;
+        assert.equal(a.selected, true);
+        assert.equal(a.width, 5);
+        assert.deepEqual(b, { id: 'b', type: '', position: { x: 0, y: 0 }, data: {}, selected: false, width: 0, height: 0 });
+        assert.deepEqual(q.workflow.edges[0], { id: 'e', source: 'a', target: 'b', sourceHandle: 'out', targetHandle: '' });
+        assert.equal(q.workflow.name, 'wf');
+        assert.equal(q.workflow.version, 3);
+    });
+    it('accepts a run-snapshot-shaped graph with only id and data', () => {
+        const q = buildFlowVariablesQuery({ nodes: [{ id: 'a', data: { status: 'DONE' } }], edges: [] }, 'a', {});
+        assert.equal(q.workflow.nodes[0].selected, false);
+        assert.equal(q.workflow.name, '');
+        assert.equal(q.workflow.version, 0);
+    });
+});
+
 describe('builder fields with server choices', () => {
     const empty = { combinator: 'and' as const, rules: [] };
     it('offers every choice with its type and adapts a retargeted rule', () => {

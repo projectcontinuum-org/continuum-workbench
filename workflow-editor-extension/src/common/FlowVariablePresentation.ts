@@ -19,6 +19,33 @@ export interface FlowVariablesQuery {
 }
 
 /**
+ * The workflow in the shape the server's model requires. The editor's nodes and edges leave out fields the server
+ * demands (`selected`, measured size, edge handles); the answer does not depend on them, so they get neutral
+ * defaults and every value the caller did have is kept.
+ */
+export function normalizeWorkflowForFlowVariables(workflow: FlowVariablesQuery['workflow']): FlowVariablesQuery['workflow'] {
+    return {
+        ...workflow,
+        name: typeof workflow.name === 'string' ? workflow.name : '',
+        version: typeof workflow.version === 'number' ? workflow.version : 0,
+        nodes: workflow.nodes.map((node) => ({
+            ...node,
+            type: node.type ?? '',
+            position: node.position ?? { x: 0, y: 0 },
+            data: node.data ?? {},
+            selected: node.selected ?? false,
+            width: node.width ?? 0,
+            height: node.height ?? 0,
+        })),
+        edges: workflow.edges.map((edge) => ({
+            ...edge,
+            sourceHandle: edge.sourceHandle ?? '',
+            targetHandle: edge.targetHandle ?? '',
+        })),
+    };
+}
+
+/**
  * The request for a node: the workflow and each node's cached outputs reduced to the `$variable` port (the only port
  * the server reads; table locations and data stay out of the request). A node with a cached result keeps an entry
  * even when it set no variable, because "has a result" is what tells the server the node has run.
@@ -33,7 +60,7 @@ export function buildFlowVariablesQuery(
         if (!outputs) return;
         reduced[nodeId] = FLOW_VARIABLES_KEY in outputs ? { [FLOW_VARIABLES_KEY]: outputs[FLOW_VARIABLES_KEY] } : {};
     });
-    return { workflow, targetNodeId, nodeToOutputsMap: reduced };
+    return { workflow: normalizeWorkflowForFlowVariables(workflow), targetNodeId, nodeToOutputsMap: reduced };
 }
 
 /**

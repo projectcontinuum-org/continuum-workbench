@@ -455,6 +455,7 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
             <EditorOutputDialog
                 nodeId={editorRun.outputsNodeId}
                 source={editorRun.outputsPreview}
+                workflow={{ ...workflow, nodes: flowNodes, edges: flowEdges }}
                 onClose={editorRun.closeOutputs}/>
             {scheduleDialogState.open && <ScheduleWorkflowDialog
                 open={scheduleDialogState.open}
