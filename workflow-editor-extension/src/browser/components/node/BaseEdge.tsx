@@ -5,6 +5,8 @@ import { edgeStatusPresentation } from "../../../common/ExecutionStatusPresentat
 import "./BaseEdge.css"
 
 const BREAK_MARK_HALF_SIZE = 5;
+/** Width of the invisible band around an edge that reacts to the pointer, so a thin line is easy to hit. */
+export const EDGE_HIT_WIDTH = 20;
 
 export default class BaseEdge extends React.Component<any, any> {
     private xEqual = this.props.sourceX === this.props.targetX;
@@ -29,6 +31,13 @@ export default class BaseEdge extends React.Component<any, any> {
         const presentation = edgeStatusPresentation(this.props.data?.status);
         return (
             <>
+                <path
+                    className="continuum-edge__hit-area"
+                    data-testid="edge-hit-area"
+                    d={this.edgePath}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={EDGE_HIT_WIDTH} />
                 <path
                     id={this.props.id}
                     style={this.props.style}

@@ -1,15 +1,16 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { IWorkflow } from '@continuum/core';
-import { ContinuumWorkflowModel } from '../../../../generated/api-server';
 import { conditionIssuesFor, ConditionIssue } from '../../../../common/LoopConditionDialogState';
 import { withEditedLoopCondition } from '../../../../common/LoopConditionValidation';
-import { reply, workflowsApi } from '../../../service/ApiClients';
+import { reply, toWorkflowModel, workflowsApi } from '../../../service/ApiClients';
 
 const DEBOUNCE_MS = 500;
 
 export interface ConditionValidationContextValue {
     workflow?: IWorkflow;
     loopId?: string;
+    /** The editor's stored outputs, sent to the server so it can list the flow variables the condition can name. */
+    flowVariableOutputs?: Record<string, Record<string, unknown> | undefined>;
 }
 
 export interface UseConditionValidationResult {
@@ -37,7 +38,7 @@ export function useConditionValidation(condition: string): UseConditionValidatio
                 const editedWorkflow = withEditedLoopCondition(workflow, loopId, condition);
                 const response = await reply(workflowsApi.validateWorkflow({
                     // Carries the workflow's own format version: every loaded workflow has one
-                    continuumWorkflowModel: editedWorkflow as unknown as ContinuumWorkflowModel,
+                    continuumWorkflowModel: toWorkflowModel(editedWorkflow),
                 }));
                 if (currentRequestId !== requestId.current) {
                     return;

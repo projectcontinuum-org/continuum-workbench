@@ -13,7 +13,8 @@ export enum NodeStatus {
     WARNING = "WARNING",
     PRE_PROCESSING = "PRE_PROCESSING",
     POST_PROCESSING = "POST_PROCESSING",
-    SKIPPED = "SKIPPED"
+    SKIPPED = "SKIPPED",
+    NOT_REQUESTED = "NOT_REQUESTED"
 }
 
 export interface IBaseNodeData {

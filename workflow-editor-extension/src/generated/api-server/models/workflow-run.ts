@@ -54,7 +54,7 @@ export interface WorkflowRun {
      */
     'workflowId': string;
     /**
-     * Temporal workflow type. Always `IContinuumWorkflow` today.
+     * Temporal workflow type: `IContinuumWorkflow` for a run started by `POST /api/v1/workflow` or by a schedule, `IPartialWorkflow` for a run started by `POST /api/v1/workflow/partial`.
      */
     'workflowType': string;
     /**

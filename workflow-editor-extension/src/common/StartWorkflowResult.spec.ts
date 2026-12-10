@@ -1,8 +1,9 @@
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     MAX_START_ERROR_LENGTH,
     messageFromBody,
+    readStartedWorkflow,
     readStartedWorkflowId,
     startFailureMessage,
     startNetworkFailure,
@@ -129,4 +130,18 @@ test('startNetworkFailure names the cause and has status 0', () => {
     assert.equal(e.status, 0);
     assert.equal(e.message, 'The workflow server could not be reached (Failed to fetch)');
     assert.equal(startNetworkFailure('boom').message, 'The workflow server could not be reached (boom)');
+});
+
+describe('readStartedWorkflow', () => {
+    const reply = (status: number, body: string) => ({ status, ok: status >= 200 && status < 300, statusText: '', text: async () => body });
+
+    test('returns the id and the warning messages of an accepted start', async () => {
+        const started = await readStartedWorkflow(reply(200, JSON.stringify({ workflowId: 'w1', warnings: [{ message: 'careful', node: 'a' }, { node: 'b' }] })));
+        assert.deepEqual(started, { workflowId: 'w1', warnings: ['careful'] });
+    });
+
+    test('has no warnings when the server sent none and rejects a refusal with its reason', async () => {
+        assert.deepEqual((await readStartedWorkflow(reply(200, '{"workflowId":"w2"}'))).warnings, []);
+        await assert.rejects(() => readStartedWorkflow(reply(400, '{"detail":"no results"}')), /no results/);
+    });
 });

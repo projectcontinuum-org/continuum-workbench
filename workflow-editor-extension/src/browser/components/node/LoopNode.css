@@ -43,6 +43,8 @@
     gap: 8px;
     flex: 1 1 auto;
     min-width: 0;
+    /* The identity gives way first; the action buttons (flex: none) always stay inside the box. */
+    overflow: hidden;
 }
 
 .loop-node-icon {
@@ -138,7 +140,12 @@
     align-items: center;
     justify-content: flex-end;
     flex: 0 0 auto;
+    flex-shrink: 0;
     gap: 4px;
+    /* Fixed left-to-right order whatever the page direction. Markup (DOM) order is the layout: the dynamic controls
+       (run actions, offline icon, progress/status) come first, then the permanent collapse/expand and Settings at the
+       right edge, so the permanent ones never move and no gap opens when a dynamic one is absent. */
+    direction: ltr;
 }
 
 .loop-node-status {

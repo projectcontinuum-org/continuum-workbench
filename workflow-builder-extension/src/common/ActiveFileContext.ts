@@ -28,6 +28,10 @@ export function summarizeWorkflow(text: string): SpecLike | undefined {
     } catch {
         return undefined;
     }
+    // A saved file may wrap the workflow together with the editor's cached run results: {nodeToOutputsMap, workflow}.
+    if (workflow && !Array.isArray(workflow.nodes) && workflow.workflow && typeof workflow.workflow === 'object') {
+        workflow = workflow.workflow;
+    }
     if (!workflow || !Array.isArray(workflow.nodes)) return undefined;
     return {
         name: workflow.name,

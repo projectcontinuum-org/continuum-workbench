@@ -23,6 +23,13 @@ export class WorkflowEditorCommandContribution implements CommandContribution {
             isVisible: () => this.hasActiveWorkflowEditor() && !this.hasSelectedNodes()
         });
 
+        // View the outputs of the last run for the right-clicked node
+        registry.registerCommand(WorkflowEditorCommands.VIEW_NODE_OUTPUTS, {
+            execute: () => this.getActiveWorkflowEditor()?.viewContextNodeOutputs(),
+            isEnabled: () => this.getActiveWorkflowEditor()?.hasContextNodeOutputs() ?? false,
+            isVisible: () => this.getActiveWorkflowEditor()?.hasContextNodeOutputs() ?? false
+        });
+
         // Schedule Workflow
         registry.registerCommand(WorkflowEditorCommands.SCHEDULE_WORKFLOW, {
             execute: () => this.getActiveWorkflowEditor()?.openScheduleDialog(),
@@ -61,7 +68,7 @@ export class WorkflowEditorCommandContribution implements CommandContribution {
         // Delete Nodes
         registry.registerCommand(WorkflowEditorCommands.DELETE_NODES, {
             execute: () => this.getActiveWorkflowEditor()?.deleteSelectedNodes(),
-            isEnabled: () => this.hasSelectedNodes(),
+            isEnabled: () => this.getActiveWorkflowEditor()?.hasDeletableSelection() ?? false,
             isVisible: () => this.hasActiveWorkflowEditor()
         });
 

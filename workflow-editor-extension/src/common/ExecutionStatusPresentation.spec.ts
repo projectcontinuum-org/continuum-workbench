@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    displayedNodeStatus,
     EDGE_STATUS_PRESENTATION,
     edgeStatusPresentation,
     NODE_STATUS_PRESENTATION,
@@ -11,8 +12,8 @@ import {
 test('every node status reported by the workflow has a label, colour and description', () => {
     const statuses = Object.keys(NODE_STATUS_PRESENTATION);
     assert.deepEqual(statuses.sort(), [
-        'ACTIVE', 'BUSY', 'CANCELLED', 'CONFIGURED', 'FAILED', 'POST_PROCESSING', 'PRE_PROCESSING', 'SCHEDULED',
-        'SKIPPED', 'SUCCESS', 'WARNING',
+        'ACTIVE', 'BUSY', 'CANCELLED', 'CONFIGURED', 'FAILED', 'NOT_REQUESTED', 'POST_PROCESSING', 'PRE_PROCESSING',
+        'SCHEDULED', 'SKIPPED', 'SUCCESS', 'WARNING',
     ]);
     for (const status of statuses) {
         const presentation = nodeStatusPresentation(status);
@@ -39,6 +40,21 @@ test('skipped and cancelled nodes are shown as not run', () => {
     assert.equal(nodeStatusPresentation('SKIPPED').badge, 'skipped');
     assert.equal(nodeStatusPresentation('SKIPPED').color, 'text.disabled');
     assert.equal(nodeStatusPresentation('CANCELLED').badge, 'cancelled');
+});
+
+test('a node that was not requested is displayed with no status at all', () => {
+    assert.equal(displayedNodeStatus('NOT_REQUESTED'), undefined);
+    assert.equal(displayedNodeStatus('SUCCESS'), 'SUCCESS');
+    assert.equal(displayedNodeStatus(undefined), undefined);
+    assert.equal(nodeStatusClass('NOT_REQUESTED'), undefined);
+});
+
+test('the presentation table still describes a not requested node, as a status the canvas does not show', () => {
+    const presentation = nodeStatusPresentation('NOT_REQUESTED');
+    assert.equal(presentation.label, 'Not requested');
+    assert.equal(presentation.color, 'text.disabled');
+    assert.equal(presentation.badge, undefined);
+    assert.equal(presentation.working, false);
 });
 
 test('an unknown node status is shown as-is without a badge', () => {

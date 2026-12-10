@@ -1,5 +1,6 @@
 import axios from 'axios';
 import {
+    ContinuumWorkflowModel,
     NodeExplorerApi,
     NodeOutputsApi,
     WorkflowRunsApi,
@@ -8,6 +9,7 @@ import {
 } from '../../generated/api-server';
 import { CredentialsApi } from '../../generated/credentials-server';
 import { HttpReply, toHttpReply } from '../../common/HttpReply';
+import { normalizeWorkflowForRequest, RequestWorkflowLike } from '../../common/WorkflowRequestModel';
 import { API_SERVER_BASE, CREDENTIALS_MANAGER_BASE } from './ApiConfig';
 
 /**
@@ -25,6 +27,15 @@ export const workflowSchedulesApi = new WorkflowSchedulesApi(undefined, API_SERV
 export const nodeExplorerApi = new NodeExplorerApi(undefined, API_SERVER_BASE, http);
 export const nodeOutputsApi = new NodeOutputsApi(undefined, API_SERVER_BASE, http);
 export const credentialsApi = new CredentialsApi(undefined, CREDENTIALS_MANAGER_BASE, http);
+
+/**
+ * The only way an editor workflow goes into a request body (start, partial run, validate, schedule, flow variables).
+ * The editor's React Flow nodes and edges leave out fields the platform's model requires, so they get neutral defaults
+ * on a copy (see `common/WorkflowRequestModel.ts`); the editor's own workflow is never changed.
+ */
+export function toWorkflowModel(workflow: RequestWorkflowLike): ContinuumWorkflowModel {
+    return normalizeWorkflowForRequest(workflow) as unknown as ContinuumWorkflowModel;
+}
 
 /**
  * Request options for the bodyless (204) operations. The generated client sends `Accept: application/problem+json` for

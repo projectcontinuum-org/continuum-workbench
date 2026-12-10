@@ -78,11 +78,27 @@ export function startFailureMessage(status: number, statusText: string, serverMe
     return truncate(base ?? `The server answered ${status}${statusText ? ` ${statusText}` : ''}`);
 }
 
+/** An accepted start: the new run's id and the messages the server attached to it (shown as they are). */
+export interface StartedWorkflow {
+    workflowId: string;
+    warnings: string[];
+}
+
+function warningMessages(json: Record<string, unknown>): string[] {
+    const warnings = json.warnings;
+    if (!Array.isArray(warnings)) {
+        return [];
+    }
+    return warnings
+        .map((issue) => (issue && typeof issue === 'object' ? (issue as Record<string, unknown>).message : undefined))
+        .filter((message): message is string => typeof message === 'string' && message.trim() !== '');
+}
+
 /**
- * Reads a start response. Returns the workflow id for a 2xx with a usable body; throws a StartWorkflowError otherwise.
- * The status is checked BEFORE the body is read as a start response.
+ * Reads a start response. Returns the workflow id (and any warnings) for a 2xx with a usable body; throws a
+ * StartWorkflowError otherwise. The status is checked BEFORE the body is read as a start response.
  */
-export async function readStartedWorkflowId(response: StartResponseLike): Promise<string> {
+export async function readStartedWorkflow(response: StartResponseLike): Promise<StartedWorkflow> {
     let body = '';
     try {
         body = await response.text();
@@ -96,13 +112,18 @@ export async function readStartedWorkflowId(response: StartResponseLike): Promis
         const json = JSON.parse(body);
         const id = json && typeof json === 'object' ? (json as Record<string, unknown>).workflowId : undefined;
         if (typeof id === 'string' && id !== '') {
-            return id;
+            return { workflowId: id, warnings: warningMessages(json as Record<string, unknown>) };
         }
     } catch {
         // fall through to the error below
     }
     // The server said OK but sent no workflow id. Treating that as a start is exactly the bug this guards against.
     throw new StartWorkflowError(response.status, 'The server accepted the request but did not return a workflow id');
+}
+
+/** Same as {@link readStartedWorkflow}, for callers that need only the id. */
+export async function readStartedWorkflowId(response: StartResponseLike): Promise<string> {
+    return (await readStartedWorkflow(response)).workflowId;
 }
 
 /** A request that never got an answer (offline, refused, blocked by CORS...). */

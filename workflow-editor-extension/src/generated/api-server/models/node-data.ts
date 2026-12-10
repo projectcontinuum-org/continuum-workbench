@@ -107,6 +107,7 @@ export const NodeDataStatusEnum = {
     PreProcessing: 'PRE_PROCESSING',
     PostProcessing: 'POST_PROCESSING',
     Skipped: 'SKIPPED',
+    NotRequested: 'NOT_REQUESTED',
 } as const;
 
 export type NodeDataStatusEnum = typeof NodeDataStatusEnum[keyof typeof NodeDataStatusEnum];

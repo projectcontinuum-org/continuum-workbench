@@ -6,7 +6,7 @@
 
 export type NodeStatusValue =
     | "ACTIVE" | "CONFIGURED" | "SCHEDULED" | "BUSY" | "SUCCESS" | "FAILED" | "CANCELLED" | "WARNING"
-    | "PRE_PROCESSING" | "POST_PROCESSING" | "SKIPPED";
+    | "PRE_PROCESSING" | "POST_PROCESSING" | "SKIPPED" | "NOT_REQUESTED";
 
 export type EdgeStatusValue = "DELIVERED" | "BROKEN";
 
@@ -53,6 +53,12 @@ export const NODE_STATUS_PRESENTATION: Record<NodeStatusValue, NodeStatusPresent
         description: "Not run: an input will never receive data",
         badge: "skipped",
         working: false
+    },
+    NOT_REQUESTED: {
+        label: "Not requested",
+        color: "text.disabled",
+        description: "Not part of this run: the run was limited to other nodes",
+        working: false
     }
 };
 
@@ -62,9 +68,18 @@ export function nodeStatusPresentation(status: string): NodeStatusPresentation {
         ?? { label: status, color: "text.secondary", description: status, working: false };
 }
 
-/** CSS class put on the node body for a status, e.g. `node-status--skipped`; none for no status. */
+/**
+ * The status the canvas shows for a node. A node that was not requested simply did not execute, so it looks like any
+ * other node: no badge, colour or text. (The status itself is left as the platform reported it.)
+ */
+export function displayedNodeStatus<T extends string>(status: T | undefined): T | undefined {
+    return status === 'NOT_REQUESTED' ? undefined : status;
+}
+
+/** CSS class put on the node body for a status, e.g. `node-status--skipped`; none for no status or one not shown. */
 export function nodeStatusClass(status: string | undefined): string | undefined {
-    return status ? `node-status--${status.toLowerCase()}` : undefined;
+    const shown = displayedNodeStatus(status);
+    return shown ? `node-status--${shown.toLowerCase()}` : undefined;
 }
 
 export interface EdgeStatusPresentation {

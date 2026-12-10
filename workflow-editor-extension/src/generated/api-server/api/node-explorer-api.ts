@@ -22,6 +22,12 @@ import { DUMMY_BASE_URL, assertParamExists, setApiKeyToObject, setBasicAuthToObj
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
 // @ts-ignore
+import type { NodeAvailabilityRequest } from '../models';
+// @ts-ignore
+import type { NodeAvailabilityResponse } from '../models';
+// @ts-ignore
+import type { NodeData } from '../models';
+// @ts-ignore
 import type { NodeExplorerItem } from '../models';
 // @ts-ignore
 import type { ProblemDetail } from '../models';
@@ -32,6 +38,75 @@ import type { WorkflowValidationProblem } from '../models';
  */
 export const NodeExplorerApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
+        /**
+         *  Returns the availability of each requested node id in one call: `LIVE` when a registration exists and has not expired (the same rule that decides whether the node palette lists a node, judged by the database clock), `EXPIRED` when a registration exists but has expired or never reported an expiry (its worker has stopped or is restarting; the node is still resolved by id), and `UNKNOWN` when no registration exists for the id. Duplicate ids are answered once, in the order they first appear. At most 500 ids per request, each non-blank and at most 500 characters. Not user-scoped: every caller sees the same registry. Read-only and idempotent; not cached, so a re-registered node is `LIVE` on the next call.
+         * @summary Check whether registered nodes are live
+         * @param {NodeAvailabilityRequest} nodeAvailabilityRequest Node ids to check.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNodeAvailability: async (nodeAvailabilityRequest: NodeAvailabilityRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'nodeAvailabilityRequest' is not null or undefined
+            assertParamExists('getNodeAvailability', 'nodeAvailabilityRequest', nodeAvailabilityRequest)
+            const localVarPath = `/api/v1/node-explorer/nodes/availability`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(nodeAvailabilityRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *  Returns the complete definition registered for the exact node id, including its property defaults, JSON Schema, JSONForms UI schema, input and output ports, and display metadata. This lookup is not affected by palette expiry: registrations remain available by exact id while their rows are retained, even when a worker is restarting and the palette no longer lists its nodes. It is not user-scoped and has no side effects. A short registry cache may delay a new registration from appearing.
+         * @summary Get a registered node definition
+         * @param {string} nodeId Exact registered node model id.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNodeDefinition: async (nodeId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'nodeId' is not null or undefined
+            assertParamExists('getNodeDefinition', 'nodeId', nodeId)
+            const localVarPath = `/api/v1/node-explorer/nodes/{nodeId}`
+                .replace('{nodeId}', encodeURIComponent(String(nodeId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
         /**
          *  Returns the Markdown documentation the node\'s worker registered. Also answers for a registered node that the palette and search do not list at the moment (its worker has stopped or is restarting): expiry only hides a node from the listings. Cached for a short time (30 s by default), so a re-registered node\'s documentation can lag that long. Not user-scoped: every caller sees the same registry. Read-only.
          * @summary Get a node\'s documentation
@@ -183,6 +258,32 @@ export const NodeExplorerApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = NodeExplorerApiAxiosParamCreator(configuration)
     return {
         /**
+         *  Returns the availability of each requested node id in one call: `LIVE` when a registration exists and has not expired (the same rule that decides whether the node palette lists a node, judged by the database clock), `EXPIRED` when a registration exists but has expired or never reported an expiry (its worker has stopped or is restarting; the node is still resolved by id), and `UNKNOWN` when no registration exists for the id. Duplicate ids are answered once, in the order they first appear. At most 500 ids per request, each non-blank and at most 500 characters. Not user-scoped: every caller sees the same registry. Read-only and idempotent; not cached, so a re-registered node is `LIVE` on the next call.
+         * @summary Check whether registered nodes are live
+         * @param {NodeAvailabilityRequest} nodeAvailabilityRequest Node ids to check.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getNodeAvailability(nodeAvailabilityRequest: NodeAvailabilityRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<NodeAvailabilityResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getNodeAvailability(nodeAvailabilityRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['NodeExplorerApi.getNodeAvailability']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *  Returns the complete definition registered for the exact node id, including its property defaults, JSON Schema, JSONForms UI schema, input and output ports, and display metadata. This lookup is not affected by palette expiry: registrations remain available by exact id while their rows are retained, even when a worker is restarting and the palette no longer lists its nodes. It is not user-scoped and has no side effects. A short registry cache may delay a new registration from appearing.
+         * @summary Get a registered node definition
+         * @param {string} nodeId Exact registered node model id.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getNodeDefinition(nodeId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<NodeData>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getNodeDefinition(nodeId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['NodeExplorerApi.getNodeDefinition']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          *  Returns the Markdown documentation the node\'s worker registered. Also answers for a registered node that the palette and search do not list at the moment (its worker has stopped or is restarting): expiry only hides a node from the listings. Cached for a short time (30 s by default), so a re-registered node\'s documentation can lag that long. Not user-scoped: every caller sees the same registry. Read-only.
          * @summary Get a node\'s documentation
          * @param {string} nodeId Node id (fully qualified class name of the node model).
@@ -244,6 +345,26 @@ export const NodeExplorerApiFactory = function (configuration?: Configuration, b
     const localVarFp = NodeExplorerApiFp(configuration)
     return {
         /**
+         *  Returns the availability of each requested node id in one call: `LIVE` when a registration exists and has not expired (the same rule that decides whether the node palette lists a node, judged by the database clock), `EXPIRED` when a registration exists but has expired or never reported an expiry (its worker has stopped or is restarting; the node is still resolved by id), and `UNKNOWN` when no registration exists for the id. Duplicate ids are answered once, in the order they first appear. At most 500 ids per request, each non-blank and at most 500 characters. Not user-scoped: every caller sees the same registry. Read-only and idempotent; not cached, so a re-registered node is `LIVE` on the next call.
+         * @summary Check whether registered nodes are live
+         * @param {NodeExplorerApiGetNodeAvailabilityRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNodeAvailability(requestParameters: NodeExplorerApiGetNodeAvailabilityRequest, options?: RawAxiosRequestConfig): AxiosPromise<NodeAvailabilityResponse> {
+            return localVarFp.getNodeAvailability(requestParameters.nodeAvailabilityRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *  Returns the complete definition registered for the exact node id, including its property defaults, JSON Schema, JSONForms UI schema, input and output ports, and display metadata. This lookup is not affected by palette expiry: registrations remain available by exact id while their rows are retained, even when a worker is restarting and the palette no longer lists its nodes. It is not user-scoped and has no side effects. A short registry cache may delay a new registration from appearing.
+         * @summary Get a registered node definition
+         * @param {NodeExplorerApiGetNodeDefinitionRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNodeDefinition(requestParameters: NodeExplorerApiGetNodeDefinitionRequest, options?: RawAxiosRequestConfig): AxiosPromise<NodeData> {
+            return localVarFp.getNodeDefinition(requestParameters.nodeId, options).then((request) => request(axios, basePath));
+        },
+        /**
          *  Returns the Markdown documentation the node\'s worker registered. Also answers for a registered node that the palette and search do not list at the moment (its worker has stopped or is restarting): expiry only hides a node from the listings. Cached for a short time (30 s by default), so a re-registered node\'s documentation can lag that long. Not user-scoped: every caller sees the same registry. Read-only.
          * @summary Get a node\'s documentation
          * @param {NodeExplorerApiGetNodeDocumentationRequest} requestParameters Request parameters.
@@ -285,6 +406,26 @@ export const NodeExplorerApiFactory = function (configuration?: Configuration, b
         },
     };
 };
+
+/**
+ * Request parameters for getNodeAvailability operation in NodeExplorerApi.
+ */
+export interface NodeExplorerApiGetNodeAvailabilityRequest {
+    /**
+     * Node ids to check.
+     */
+    readonly nodeAvailabilityRequest: NodeAvailabilityRequest
+}
+
+/**
+ * Request parameters for getNodeDefinition operation in NodeExplorerApi.
+ */
+export interface NodeExplorerApiGetNodeDefinitionRequest {
+    /**
+     * Exact registered node model id.
+     */
+    readonly nodeId: string
+}
 
 /**
  * Request parameters for getNodeDocumentation operation in NodeExplorerApi.
@@ -330,6 +471,28 @@ export interface NodeExplorerApiSearchNodesRequest {
  * NodeExplorerApi - object-oriented interface
  */
 export class NodeExplorerApi extends BaseAPI {
+    /**
+     *  Returns the availability of each requested node id in one call: `LIVE` when a registration exists and has not expired (the same rule that decides whether the node palette lists a node, judged by the database clock), `EXPIRED` when a registration exists but has expired or never reported an expiry (its worker has stopped or is restarting; the node is still resolved by id), and `UNKNOWN` when no registration exists for the id. Duplicate ids are answered once, in the order they first appear. At most 500 ids per request, each non-blank and at most 500 characters. Not user-scoped: every caller sees the same registry. Read-only and idempotent; not cached, so a re-registered node is `LIVE` on the next call.
+     * @summary Check whether registered nodes are live
+     * @param {NodeExplorerApiGetNodeAvailabilityRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getNodeAvailability(requestParameters: NodeExplorerApiGetNodeAvailabilityRequest, options?: RawAxiosRequestConfig) {
+        return NodeExplorerApiFp(this.configuration).getNodeAvailability(requestParameters.nodeAvailabilityRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *  Returns the complete definition registered for the exact node id, including its property defaults, JSON Schema, JSONForms UI schema, input and output ports, and display metadata. This lookup is not affected by palette expiry: registrations remain available by exact id while their rows are retained, even when a worker is restarting and the palette no longer lists its nodes. It is not user-scoped and has no side effects. A short registry cache may delay a new registration from appearing.
+     * @summary Get a registered node definition
+     * @param {NodeExplorerApiGetNodeDefinitionRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getNodeDefinition(requestParameters: NodeExplorerApiGetNodeDefinitionRequest, options?: RawAxiosRequestConfig) {
+        return NodeExplorerApiFp(this.configuration).getNodeDefinition(requestParameters.nodeId, options).then((request) => request(this.axios, this.basePath));
+    }
+
     /**
      *  Returns the Markdown documentation the node\'s worker registered. Also answers for a registered node that the palette and search do not list at the moment (its worker has stopped or is restarting): expiry only hides a node from the listings. Cached for a short time (30 s by default), so a re-registered node\'s documentation can lag that long. Not user-scoped: every caller sees the same registry. Read-only.
      * @summary Get a node\'s documentation

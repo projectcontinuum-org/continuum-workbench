@@ -68,7 +68,7 @@ describe('replaceAction', () => {
     it('returns the default builder condition after explicit replacement confirmation', () => {
         const result = replaceAction();
         assert.equal(result.mode, 'builder');
-        assert.equal(result.newText, 'vars["hasMore"] == true');
+        assert.equal(result.newText, 'vars["iteration"] < 5');
     });
 });
 

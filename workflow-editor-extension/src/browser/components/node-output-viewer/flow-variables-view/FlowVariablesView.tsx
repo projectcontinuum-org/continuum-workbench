@@ -1,8 +1,8 @@
 import * as React from 'react';
-import { Alert, Box, Chip, Tooltip, Typography } from '@mui/material';
+import { Alert, Box, Chip, CircularProgress, Tooltip, Typography } from '@mui/material';
 import { DataGrid, GridColDef, GridRenderCellParams } from '@mui/x-data-grid';
 import DataObjectOutlinedIcon from '@mui/icons-material/DataObjectOutlined';
-import { FlowVariableConflict, FlowVariableOrigin, FlowVariableRow } from '../../../../common/FlowVariables';
+import { FlowVariableConflict, FlowVariableOrigin, FlowVariableRow } from '../../../../common/FlowVariablePresentation';
 import { JsonCellRenderer } from '../table-output-view/JsonCellRenderer';
 import { JsonViewerDialog } from '../table-output-view/JsonViewerDialog';
 
@@ -28,10 +28,13 @@ function formatValue(value: unknown): string {
 export interface FlowVariablesViewProps {
     rows: FlowVariableRow[];
     conflicts: FlowVariableConflict[];
+    /** Where the server's answer is: `idle` means there was nothing to ask about. */
+    status?: 'idle' | 'loading' | 'ready' | 'error';
+    errorMessage?: string;
 }
 
 /** The Flow Variables tab of the Node Outputs dialog: what the node inherited and what it set itself. */
-export function FlowVariablesView({ rows, conflicts }: FlowVariablesViewProps) {
+export function FlowVariablesView({ rows, conflicts, status = 'ready', errorMessage }: FlowVariablesViewProps) {
     const [openValue, setOpenValue] = React.useState<{ value: unknown } | null>(null);
 
     // Same grid, cell renderers and JSON viewer as the Outputs tab (TableOutputView).
@@ -78,6 +81,22 @@ export function FlowVariablesView({ rows, conflicts }: FlowVariablesViewProps) {
         },
     ], []);
 
+    if (status === 'loading') {
+        return (
+            <Box data-testid="flow-variables-loading" sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 2 }}>
+                <CircularProgress size={18} />
+                <Typography variant="body2">Loading flow variables…</Typography>
+            </Box>
+        );
+    }
+    if (status === 'error') {
+        return (
+            <Alert severity="error" data-testid="flow-variables-error" sx={{ m: 1 }}>
+                The flow variables could not be loaded{errorMessage ? ` (${errorMessage})` : ''}. Check that the API server is
+                running and up to date, then reopen this dialog.
+            </Alert>
+        );
+    }
     if (rows.length === 0) {
         return (
             <Box

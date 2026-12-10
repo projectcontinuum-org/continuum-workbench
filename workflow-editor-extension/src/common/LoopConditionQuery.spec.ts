@@ -23,7 +23,8 @@ import builderCases from './loop-condition-builder-cases.json';
 
 describe('DEFAULT_LOOP_CONDITION', () => {
     it('matches the expected default', () => {
-        assert.equal(DEFAULT_LOOP_CONDITION, 'vars["hasMore"] == true');
+        assert.equal(DEFAULT_LOOP_CONDITION, 'vars["iteration"] < 5');
+        assert.equal(fitsBuilder(DEFAULT_LOOP_CONDITION), true);
     });
 });
 

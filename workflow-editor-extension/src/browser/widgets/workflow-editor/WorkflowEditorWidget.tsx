@@ -32,6 +32,12 @@ import UnsupportedWorkflowNotice from '../../components/workflow-editor/Unsuppor
 import { findDropTarget, LOOP_NODE_MODEL, orderParentFirst, toRelativePosition } from '../../../common/LoopTopology';
 import { LoopDeleteChoice } from '../../../common/LoopCanvasOperations';
 import { preparePaste } from '../../../common/PasteHandler';
+import { LOCKED_ACTION_MESSAGE } from '../../../common/EditorLock';
+import { failureToastText } from '../../../common/FailureToast';
+import WorkflowNodeDefinitionRefresher from '../../service/WorkflowNodeDefinitionRefresher';
+import { parseWorkflowFile, restoreRunCache } from '../../../common/WorkflowFileFormat';
+import { emptyCache, PartialRunCache } from '../../../common/PartialRunCache';
+import { targetsOfAddedEdges } from '../../../common/EdgeDeletion';
 
 const SUPPORTED_VERSIONS: SupportedVersionRange = { min: WORKFLOW_SUPPORTED_VERSION_MIN, max: WORKFLOW_SUPPORTED_VERSION_MAX };
 
@@ -50,6 +56,8 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
     static readonly ID = 'continuum-workflow-editor:widget';
     protected _uri: URI;
     protected workflow?: IWorkflow;
+    /** Partial-run results restored from the file (or last reported by the editor), handed to the editor when it mounts. */
+    protected runCache: PartialRunCache = emptyCache;
     protected reactFlow: ReactFlowInstance;
     protected maxNodeId = 1;
     protected containerRef = React.createRef<HTMLElement>();
@@ -57,6 +65,8 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
     protected workflowEditorFocusKey: ContextKey<boolean>;
     protected workflowEditorRef = React.createRef<WorkflowEditorRef>();
     protected pendingSelectedNodeId?: string;
+    /** The node last right-clicked; kept after the menu closes so a chosen entry can still act on it. */
+    protected contextNodeId?: string;
     protected history: { nodes: Node[], edges: Edge[] }[] = [];
     protected historyIndex = -1;
     protected isUndoRedoAction = false;
@@ -65,6 +75,11 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
     protected editorKey = 0;
     protected reloadTimer?: ReturnType<typeof setTimeout>;
     protected reloadPromptOpen = false;
+    /**
+     * The one refresher of this editor: the background refresh after open and reload, Run and Play all look node
+     * definitions up through it (one queue, one request per node type). Closing the widget disposes it.
+     */
+    protected readonly definitionRefresher = new WorkflowNodeDefinitionRefresher();
     /** Why the file was refused (unsupported format version), shown in place of the editor when nothing is loaded. */
     protected unsupportedReason?: string;
     /** The refused file text last reported, so repeated change events for the same text do not repeat the error. */
@@ -110,6 +125,8 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
         this.node.addEventListener('focusin', this.handleFocusIn);
         this.node.addEventListener('focusout', this.handleFocusOut);
         this.node.addEventListener('mousemove', this.handleMouseMove);
+        // Closing the editor drops the queued node-definition lookups and ignores the answers that still arrive.
+        this.toDispose.push(Disposable.create(() => this.definitionRefresher.dispose()));
 
         this.loadFileContent();
         this.watchFile();
@@ -136,8 +153,13 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
                 if (bytesArray.length > 0) {
                     const content = new TextDecoder().decode(bytesArray);
                     try {
-                        this.workflow = await this.parseWorkflow(content);
+                        // The workflow is shown as saved, at once. Its node definitions are refreshed in the background
+                        // once the editor is on screen (see WorkflowEditor); nothing waits for the network here.
+                        const parsed = await this.parseWorkflow(content);
+                        this.workflow = parsed.workflow;
+                        this.runCache = parsed.runCache;
                         this.workflowDocument.reset(this.workflow, content);
+                        this.workflowDocument.setRunCache(this.runCache);
                     } catch(ex) {
                         if (ex instanceof UnsupportedWorkflowVersionError) {
                             this.refuseFile(ex.message, content);
@@ -201,9 +223,13 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
      * Name and version are set in memory only: writing them back here would modify a file that tool may still be
      * writing. They reach the file with the next save. A workflow-level `id` in an old file is not read, so the next
      * save drops it. Pure: it shows nothing; the callers decide what the user sees.
+     * The file is either the workflow itself or the workflow wrapped together with the partial-run results (see
+     * WorkflowFileFormat). The results are restored for the nodes as saved; when the background refresh later changes a
+     * node's definition its result no longer matches and is neither shown nor reused. Unreadable results are ignored
+     * and never keep the workflow from opening.
      */
-    protected async parseWorkflow(content: string): Promise<IWorkflow> {
-        const raw = JSON.parse(content);
+    protected async parseWorkflow(content: string): Promise<{ workflow: IWorkflow, runCache: PartialRunCache }> {
+        const { workflow: raw, storedRunCache } = parseWorkflowFile(content);
         const refusal = unsupportedFileVersionReason(raw?.version, SUPPORTED_VERSIONS, this._uri.path.base);
         if (refusal) {
             throw new UnsupportedWorkflowVersionError(refusal);
@@ -211,7 +237,12 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
         const workflow = new Workflow(raw);
         workflow.version = workflowVersionOrDefault(raw.version, WORKFLOW_SUPPORTED_VERSION_MAX);
         workflow.name = this._uri.path.toString();
-        return workflow;
+        return { workflow, runCache: restoreRunCache(storedRunCache, workflow) };
+    }
+
+    /** A node definition could not be refreshed in the background: say so without blocking; the saved one is used. */
+    protected handleDefinitionWarning = (message: string): void => {
+        this.messageService.warn(message);
     }
 
     /**
@@ -277,10 +308,11 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
             return;
         }
         let workflow: IWorkflow | undefined;
+        let runCache: PartialRunCache = emptyCache;
         let parseOutcome: ParseOutcome = 'ok';
         let refusalReason = '';
         try {
-            workflow = await this.parseWorkflow(content);
+            ({ workflow, runCache } = await this.parseWorkflow(content));
         } catch (ex) {
             parseOutcome = ex instanceof UnsupportedWorkflowVersionError ? 'unsupported' : 'unreadable';
             refusalReason = ex instanceof UnsupportedWorkflowVersionError ? ex.message : '';
@@ -328,8 +360,12 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
             return;
         }
         console.log("Reloading workflow changed on disk", this._uri.toString());
+        // The reloaded workflow is shown at once, as saved; its node definitions are refreshed in the background by the
+        // editor that mounts below (the lookups never delay this, and the prompt above never waits for them either).
         this.workflow = workflow;
+        this.runCache = runCache;
         this.workflowDocument.reset(workflow, content);
+        this.workflowDocument.setRunCache(runCache);
         this.updateMaxNodeId();
         this.initializeHistory();
         // WorkflowEditor keeps its nodes and edges in state, so a new key mounts it again with the reloaded workflow
@@ -400,6 +436,7 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
     }
 
     addNewNode(e: DraggableEvent, treeNode: INodeRepoTreeItem) {
+        if (this.refuseWhileLocked()) return;
         console.log("Adding node !", this.options, treeNode);
         const boundingRect = this.node.getBoundingClientRect();
         console.log(boundingRect.left, boundingRect.width);
@@ -518,6 +555,7 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
         event.stopPropagation();
         // Store the selected node ID for use in hasSelectedNodes
         this.pendingSelectedNodeId = selectedNodeId;
+        this.contextNodeId = selectedNodeId;
         this.contextMenuRenderer.render({
             menuPath: WORKFLOW_EDITOR_CONTEXT_MENU,
             anchor: { x: event.clientX, y: event.clientY },
@@ -528,7 +566,27 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
     }
 
     // Command execution methods
+    /** True while a run owns the editor. Commands that change the graph directly must check it before acting. */
+    isEditorLocked(): boolean {
+        return this.workflowEditorRef.current?.isLocked() ?? false;
+    }
+
+    protected refuseWhileLocked(): boolean {
+        if (!this.isEditorLocked()) return false;
+        this.messageService.warn(LOCKED_ACTION_MESSAGE);
+        return true;
+    }
+
+    hasContextNodeOutputs(): boolean {
+        return this.contextNodeId !== undefined && !!this.workflowEditorRef.current?.hasNodeOutputs(this.contextNodeId);
+    }
+
+    viewContextNodeOutputs(): void {
+        if (this.contextNodeId !== undefined) this.workflowEditorRef.current?.openNodeOutputs(this.contextNodeId);
+    }
+
     runWorkflow(): void {
+        if (this.refuseWhileLocked()) return;
         this.workflowEditorRef.current?.runWorkflow();
     }
 
@@ -553,6 +611,34 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
     protected handleRunFailure = (message: string): void => {
         // Not awaited: an error notification has no action to wait for, and must not block the editor.
         this.messageService.error(`Could not start the workflow. ${message}`);
+    }
+
+    /** A run settled or a node was reset: keep the results with the workflow, and write them when nothing else is unsaved. */
+    protected handleRunCacheChange = (cache: PartialRunCache): void => {
+        this.runCache = cache;
+        this.workflowDocument.setRunCache(cache);
+        this.workflowDocument.persistRunCache();
+    }
+
+    /** Refreshed definitions replace the editor's nodes before a run: the document adopts them without becoming edited. */
+    protected handleDefinitionsRefreshed = (nodes: IWorkflow['nodes']): void => {
+        this.workflowDocument.adoptRefreshedNodes(nodes);
+    }
+
+    protected handlePlayRejected = (message: string): void => {
+        this.messageService.error(message);
+    }
+
+    protected handlePlayWarnings = (warnings: string[]): void => {
+        warnings.forEach(warning => this.messageService.warn(warning));
+    }
+
+    protected handlePlayStopError = (message: string): void => {
+        this.messageService.error(failureToastText('stop the run', message));
+    }
+
+    protected handleRunUnconfirmed = (message: string): void => {
+        this.messageService.warn(message);
     }
 
     protected openWorkflowViewer(workflowId: string): void {
@@ -581,6 +667,11 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
         return nodes.some(n => n.selected);
     }
 
+    /** True when a node or an edge is selected, so Delete has something to remove. */
+    hasDeletableSelection(): boolean {
+        return this.hasSelectedNodes() || (this.reactFlow?.getEdges() ?? []).some(e => e.selected);
+    }
+
     copySelectedNodes(): void {
         if (!this.reactFlow) return;
         const selectedNodes = this.reactFlow.getNodes().filter(n => n.selected);
@@ -592,11 +683,13 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
     }
 
     cutSelectedNodes(): void {
+        if (this.refuseWhileLocked()) return;
         this.copySelectedNodes();
         this.deleteSelectedNodes();
     }
 
     pasteNodes(): void {
+        if (this.refuseWhileLocked()) return;
         const clipboard = this.clipboardService.paste();
         if (!clipboard || !this.reactFlow || clipboard.nodes.length === 0) return;
 
@@ -607,20 +700,26 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
             nextId: () => (++this.maxNodeId).toString()
         });
 
+        const edgesBefore = this.reactFlow.getEdges();
+        const nodeIdsBefore = new Set(this.reactFlow.getNodes().map(n => n.id));
         // Deselect existing nodes and add new ones
         this.reactFlow.setNodes(nodes =>
             orderParentFirst([...nodes.map(n => ({ ...n, selected: false })), ...newNodes])
         );
         this.reactFlow.addEdges(newEdges);
+        // Only a pasted connection into a node that already existed makes earlier results stale.
+        const stale = targetsOfAddedEdges(newEdges, edgesBefore, nodeIdsBefore);
+        if (stale.length > 0) this.workflowEditorRef.current?.resetNodes(stale);
         // Defer history recording to allow React state to update first
         setTimeout(() => this.onHistoryChange(), 0);
     }
 
     hasClipboardContent(): boolean {
-        return this.clipboardService.hasContent();
+        return !this.isEditorLocked() && this.clipboardService.hasContent();
     }
 
     deleteSelectedNodes(): void {
+        if (this.refuseWhileLocked()) return;
         if (!this.reactFlow) return;
         this.workflowEditorRef.current?.deleteSelectedNodes();
     }
@@ -632,14 +731,15 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
 
     // Undo/Redo methods
     canUndo(): boolean {
-        return this.historyIndex > 0;
+        return !this.isEditorLocked() && this.historyIndex > 0;
     }
 
     canRedo(): boolean {
-        return this.historyIndex < this.history.length - 1;
+        return !this.isEditorLocked() && this.historyIndex < this.history.length - 1;
     }
 
     undo(): void {
+        if (this.refuseWhileLocked()) return;
         if (!this.canUndo() || !this.reactFlow) return;
 
         this.isUndoRedoAction = true;
@@ -653,6 +753,7 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
     }
 
     redo(): void {
+        if (this.refuseWhileLocked()) return;
         if (!this.canRedo() || !this.reactFlow) return;
 
         this.isUndoRedoAction = true;
@@ -670,6 +771,11 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
             <ReactFlowProvider>
                 <WorkflowEditorWidgetHOC
                     workflow={this.workflow}
+                    runCache={this.runCache}
+                    onRunCacheChange={this.handleRunCacheChange}
+                    onDefinitionsRefreshed={this.handleDefinitionsRefreshed}
+                    definitionRefresher={this.definitionRefresher}
+                    onDefinitionWarning={this.handleDefinitionWarning}
                     unsupportedReason={this.unsupportedReason}
                     editorKey={this.editorKey}
                     onChange={this.onChange}
@@ -679,6 +785,10 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
                     onRunFailure={this.handleRunFailure}
                     onTopologyError={this.handleTopologyError}
                     onConfirmLoopDelete={this.handleLoopDeleteChoice}
+                    onPlayRejected={this.handlePlayRejected}
+                    onPlayWarnings={this.handlePlayWarnings}
+                    onPlayStopError={this.handlePlayStopError}
+                    onRunUnconfirmed={this.handleRunUnconfirmed}
                     setReactflow={(rFlow)=>{this.reactFlow = rFlow}}
                     workflowEditorRef={this.workflowEditorRef}/>
             </ReactFlowProvider>
@@ -688,6 +798,11 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
 
 interface WorkflowEditorWidgetHOCProps {
     workflow?: IWorkflow;
+    runCache: PartialRunCache;
+    onRunCacheChange: (cache: PartialRunCache) => void;
+    onDefinitionsRefreshed: (nodes: IWorkflow['nodes']) => void;
+    definitionRefresher: WorkflowNodeDefinitionRefresher;
+    onDefinitionWarning: (message: string) => void;
     unsupportedReason?: string;
     editorKey: number;
     setReactflow: (reactflow: ReactFlowInstance)=>void;
@@ -698,11 +813,20 @@ interface WorkflowEditorWidgetHOCProps {
     onRunFailure: (message: string)=>void;
     onTopologyError: (message: string) => void;
     onConfirmLoopDelete: (loopCount: number) => Promise<LoopDeleteChoice | undefined>;
+    onPlayRejected: (message: string) => void;
+    onPlayWarnings: (warnings: string[]) => void;
+    onPlayStopError: (message: string) => void;
+    onRunUnconfirmed: (message: string) => void;
     workflowEditorRef: React.RefObject<WorkflowEditorRef>;
 }
 
 function WorkflowEditorWidgetHOC({
         workflow,
+        runCache,
+        onRunCacheChange,
+        onDefinitionsRefreshed,
+        definitionRefresher,
+        onDefinitionWarning,
         unsupportedReason,
         editorKey,
         setReactflow,
@@ -713,6 +837,10 @@ function WorkflowEditorWidgetHOC({
         onRunFailure,
         onTopologyError,
         onConfirmLoopDelete,
+        onPlayRejected,
+        onPlayWarnings,
+        onPlayStopError,
+        onRunUnconfirmed,
         workflowEditorRef
     }: WorkflowEditorWidgetHOCProps
 ) {
@@ -734,12 +862,21 @@ function WorkflowEditorWidgetHOC({
                     ref={workflowEditorRef}
                     onChange={onChange}
                     workflow={workflow}
+                    initialRunCache={runCache}
+                    onRunCacheChange={onRunCacheChange}
+                    onDefinitionsRefreshed={onDefinitionsRefreshed}
+                    definitionRefresher={definitionRefresher}
+                    onDefinitionWarning={onDefinitionWarning}
                     onContextMenu={onContextMenu}
                     onHistoryChange={onHistoryChange}
                     onRunSuccess={onRunSuccess}
                     onRunFailure={onRunFailure}
                     onTopologyError={onTopologyError}
-                    onConfirmLoopDelete={onConfirmLoopDelete}/>
+                    onConfirmLoopDelete={onConfirmLoopDelete}
+                    onPlayRejected={onPlayRejected}
+                    onPlayWarnings={onPlayWarnings}
+                    onPlayStopError={onPlayStopError}
+                    onRunUnconfirmed={onRunUnconfirmed}/>
             </WorkflowEditorErrorBoundary>}
         </ThemeProvider>
     );

@@ -30,7 +30,7 @@
   align-items: center;
   gap: 8px;
   min-width: 200px;
-  min-height: 80px;
+  min-height: 72px;
   padding: 10px;
 }
 
@@ -187,17 +187,72 @@
   opacity: 0.55;
 }
 
+/* Header strip of a regular node: loop membership on the left, platform controls (outputs, reset, play, settings)
+   on the right with settings in the corner. Controls live in normal flow so the status badge below never overlaps them. */
+.node-header {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  /* The side handle columns (10px each) inset the node content; the negative margin lets the divider run edge to edge. */
+  margin: 0 -10px;
+  padding: 0 14px 0 18px;
+  border-bottom: 1px solid var(--mui-palette-divider);
+}
+
+.node-body > .node-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.node-header-lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Node id: same look as the id in a loop header; it is always left-most in the strip and is cut with an ellipsis before it can reach the pill or the controls. */
+.node-header-id.MuiTypography-root {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mui-palette-text-secondary);
+  font-family: var(--theia-ui-monospace-font-family, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.node-header .loop-member-badge {
+  flex: 0 0 auto;
+}
+
+.node-header-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.node-header .loop-member-badge {
+  position: static;
+}
+
 .node-settings-button.MuiIconButton-root {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  z-index: 10;
   padding: 3px;
   color: var(--mui-palette-text-secondary);
   opacity: 0.7;
 }
 
-.node-settings-button.MuiIconButton-root:hover {
+.node-settings-button.MuiIconButton-root:hover,
+.node-settings-button.MuiIconButton-root:focus-visible {
   opacity: 1;
   color: var(--mui-palette-secondary-readable, var(--mui-palette-secondary-main));
   background: color-mix(in srgb, var(--mui-palette-secondary-main) 14%, transparent);

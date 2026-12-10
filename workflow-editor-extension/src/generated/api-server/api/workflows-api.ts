@@ -24,7 +24,13 @@ import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError
 // @ts-ignore
 import type { ContinuumWorkflowModel } from '../models';
 // @ts-ignore
+import type { FlowVariablesRequest } from '../models';
+// @ts-ignore
+import type { FlowVariablesResponse } from '../models';
+// @ts-ignore
 import type { ProblemDetail } from '../models';
+// @ts-ignore
+import type { StartPartialWorkflowRequest } from '../models';
 // @ts-ignore
 import type { StartWorkflowResponse } from '../models';
 // @ts-ignore
@@ -72,6 +78,82 @@ export const WorkflowsApiAxiosParamCreator = function (configuration?: Configura
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *  Computes the flow variables `targetNodeId` has, using the same fan-in and loop-carry rule a real run applies (`FlowVariableMerger`/`LoopCarriedVariables`): a node\'s own variables plus everything its ancestors set, nearest-declared-input-port wins on a name clash, and a loop\'s entry members see what the loop\'s members carried out of an earlier iteration instead of what is fanned in from outside.  Two different workbench views call this, which is why the response tells `origin` and `scope` apart for every variable: - the CEL condition/property picker asks before a node has run, so it only cares what the node could read as input   (every variable comes back `origin: inherited`, since the target itself has not set anything yet); it is meant to   offer autocompletion and explain where a name comes from while the user is still writing an expression. - the Node Outputs dialog\'s Flow Variables tab asks after a node has run: the same inherited set, folded with   whatever the node\'s own cached output (`nodeToOutputsMap[targetNodeId]`) shows it set itself, labelling each   variable `set` (only the node set it), `inherited` (only inherited) or `overridden` (the node replaced what it   would otherwise have inherited; `inheritedValue` keeps the replaced value for a tooltip like the tab used to render   on its own).  Nothing is fetched from storage and no run is required: `nodeToOutputsMap` carries whichever node outputs the editor already has cached (the same shape as `POST /api/v1/workflow/partial`\'s request, or a finished run\'s `nodeToOutputMap`), and a node missing from it simply contributes no variables of its own; `someAncestorNotRun` says whether that happened anywhere upstream of the target, so a picker can warn its list may be incomplete, and `onlyBuiltIn` says whether nothing but the built-in `iteration` counter is known at all. `conflicts` lists every name that reached the target through two parents with different values, so a UI can explain a choice the same way the Node Outputs tab used to (an info note next to the value that was kept).  The workflow itself is **not** validated against the live node registry (only its graph shape is used), so this also works while the workflow is still invalid or mid-edit; a cyclic graph (never produced by a saved workflow, but possible mid-edit) answers as if the nodes on the cycle had produced nothing, rather than failing.  `targetNodeId` may be a loop node itself, answering from the loop\'s own condition\'s point of view (its end-of-iteration variables) rather than a regular node\'s inherited ones, since a loop box has no input ports in the workflow model. A loop\'s carried variables prefer ground truth: when `nodeToOutputsMap` already holds the loop node\'s own output (a finished run stores the loop\'s real carried set there, for display), that is used as is; only when it is missing is the carried set approximated from the single cached snapshot, as if it were the result of exactly one iteration starting with nothing carried (accurate for zero or one iterations, a reasonable preview beyond that, but not a replay of a many-iteration run). The built-in `iteration` counter is always offered (its real, already-run value when the target\'s own cached output has one, otherwise a representative `1`) whenever the target is a loop node or sits inside one, and never otherwise.  Read-only and idempotent: nothing is stored, started or changed.
+         * @summary Get the flow variables a node has, and where each comes from
+         * @param {FlowVariablesRequest} flowVariablesRequest The workflow, the target node and whichever node outputs are already cached.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getFlowVariables: async (flowVariablesRequest: FlowVariablesRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'flowVariablesRequest' is not null or undefined
+            assertParamExists('getFlowVariables', 'flowVariablesRequest', flowVariablesRequest)
+            const localVarPath = `/api/v1/workflow/flow-variables`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication continuumUserId required
+            await setApiKeyToObject(localVarHeaderParameter, "x-continuum-user-id", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(flowVariablesRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *  Starts one run of a workflow that executes the **target** node and the ancestors it needs. Every ancestor with a reusable cached result (carrying the source ports a running node reads) is reused and not re-run; every ancestor without one runs in the same run, in dependency order, so the target can always run. Ancestor loops run again as a whole. Every other node ends `NOT_REQUESTED` (never scheduled, counted as done). It is meant for the workbench editor, to run the part of the workflow in front of the node the user is looking at.  The request is checked completely **before** a run row or a Temporal workflow exists; a rejected request stores and starts nothing. In order, the first failing stage answers with every problem of that stage: 1. The whole `workflow` is checked exactly like `POST /api/v1/workflow` (same errors, same limits). 2. The partial rules: `targetNodeId` is a node of the workflow; every key of `nodeToOutputsMap` is a node of the    workflow; every cached entry holds a reusable result; the target has no output (a target inside a loop makes the whole    loop the target); nothing downstream of the target has an output; and every cached node has all of its own upstream    providers cached too and not running again (a cached node is only reusable when the nodes it reads from are cached    with the port it reads and do not run: a loop the target needs re-runs fully unless all its members are cached (the loop node\'s own entry is optional), and a node re-runs when a    running node reads a port of it that is not cached; a loop counts as a whole through its external inputs). Ancestors with no cache entry are fine as long as    nothing cached sits below them: they simply run, and an empty map is valid. Each message names the nodes concerned. 3. The cached outputs: every table output must be a location `{remote}<workflowId>/<nodeId>/<executionFolder>/output.<port>.parquet`    of the node and port it is sent for, under a run **owned by the caller**. A location under another tenant\'s run    and one under a run that does not exist give the identical message, so run ids cannot be probed. Flow variables go    on the `$variable` port as an object; a failed result (`$error`, or status `FAILED`) is not accepted.  An empty or omitted `nodeToOutputsMap` is valid: every ancestor then runs together with the target. A body with a NUL character is rejected like on `POST /api/v1/workflow`.  On success the run is recorded (`PENDING`, `workflowType` `IPartialWorkflow`, the cached outputs already on its `nodeToOutputMap`) and started; the response returns its workflow id. Status, cancel and terminate work as for any run.  The output preview (`GET /api/v1/data/{workflowId}/nodes/{nodeId}/outputs/{outputId}`) of a partial run follows a reused output\'s stored producer reference after checking that the caller owns the producing run. The same applies to unrelated nodes that keep cached outputs.  Not idempotent: every call starts a new run.
+         * @summary Start a partial workflow run
+         * @param {StartPartialWorkflowRequest} startPartialWorkflowRequest The workflow, the target node and the cached outputs.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        startPartialWorkflow: async (startPartialWorkflowRequest: StartPartialWorkflowRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'startPartialWorkflowRequest' is not null or undefined
+            assertParamExists('startPartialWorkflow', 'startPartialWorkflowRequest', startPartialWorkflowRequest)
+            const localVarPath = `/api/v1/workflow/partial`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication continuumUserId required
+            await setApiKeyToObject(localVarHeaderParameter, "x-continuum-user-id", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(startPartialWorkflowRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -220,6 +302,32 @@ export const WorkflowsApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         *  Computes the flow variables `targetNodeId` has, using the same fan-in and loop-carry rule a real run applies (`FlowVariableMerger`/`LoopCarriedVariables`): a node\'s own variables plus everything its ancestors set, nearest-declared-input-port wins on a name clash, and a loop\'s entry members see what the loop\'s members carried out of an earlier iteration instead of what is fanned in from outside.  Two different workbench views call this, which is why the response tells `origin` and `scope` apart for every variable: - the CEL condition/property picker asks before a node has run, so it only cares what the node could read as input   (every variable comes back `origin: inherited`, since the target itself has not set anything yet); it is meant to   offer autocompletion and explain where a name comes from while the user is still writing an expression. - the Node Outputs dialog\'s Flow Variables tab asks after a node has run: the same inherited set, folded with   whatever the node\'s own cached output (`nodeToOutputsMap[targetNodeId]`) shows it set itself, labelling each   variable `set` (only the node set it), `inherited` (only inherited) or `overridden` (the node replaced what it   would otherwise have inherited; `inheritedValue` keeps the replaced value for a tooltip like the tab used to render   on its own).  Nothing is fetched from storage and no run is required: `nodeToOutputsMap` carries whichever node outputs the editor already has cached (the same shape as `POST /api/v1/workflow/partial`\'s request, or a finished run\'s `nodeToOutputMap`), and a node missing from it simply contributes no variables of its own; `someAncestorNotRun` says whether that happened anywhere upstream of the target, so a picker can warn its list may be incomplete, and `onlyBuiltIn` says whether nothing but the built-in `iteration` counter is known at all. `conflicts` lists every name that reached the target through two parents with different values, so a UI can explain a choice the same way the Node Outputs tab used to (an info note next to the value that was kept).  The workflow itself is **not** validated against the live node registry (only its graph shape is used), so this also works while the workflow is still invalid or mid-edit; a cyclic graph (never produced by a saved workflow, but possible mid-edit) answers as if the nodes on the cycle had produced nothing, rather than failing.  `targetNodeId` may be a loop node itself, answering from the loop\'s own condition\'s point of view (its end-of-iteration variables) rather than a regular node\'s inherited ones, since a loop box has no input ports in the workflow model. A loop\'s carried variables prefer ground truth: when `nodeToOutputsMap` already holds the loop node\'s own output (a finished run stores the loop\'s real carried set there, for display), that is used as is; only when it is missing is the carried set approximated from the single cached snapshot, as if it were the result of exactly one iteration starting with nothing carried (accurate for zero or one iterations, a reasonable preview beyond that, but not a replay of a many-iteration run). The built-in `iteration` counter is always offered (its real, already-run value when the target\'s own cached output has one, otherwise a representative `1`) whenever the target is a loop node or sits inside one, and never otherwise.  Read-only and idempotent: nothing is stored, started or changed.
+         * @summary Get the flow variables a node has, and where each comes from
+         * @param {FlowVariablesRequest} flowVariablesRequest The workflow, the target node and whichever node outputs are already cached.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getFlowVariables(flowVariablesRequest: FlowVariablesRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<FlowVariablesResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getFlowVariables(flowVariablesRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['WorkflowsApi.getFlowVariables']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *  Starts one run of a workflow that executes the **target** node and the ancestors it needs. Every ancestor with a reusable cached result (carrying the source ports a running node reads) is reused and not re-run; every ancestor without one runs in the same run, in dependency order, so the target can always run. Ancestor loops run again as a whole. Every other node ends `NOT_REQUESTED` (never scheduled, counted as done). It is meant for the workbench editor, to run the part of the workflow in front of the node the user is looking at.  The request is checked completely **before** a run row or a Temporal workflow exists; a rejected request stores and starts nothing. In order, the first failing stage answers with every problem of that stage: 1. The whole `workflow` is checked exactly like `POST /api/v1/workflow` (same errors, same limits). 2. The partial rules: `targetNodeId` is a node of the workflow; every key of `nodeToOutputsMap` is a node of the    workflow; every cached entry holds a reusable result; the target has no output (a target inside a loop makes the whole    loop the target); nothing downstream of the target has an output; and every cached node has all of its own upstream    providers cached too and not running again (a cached node is only reusable when the nodes it reads from are cached    with the port it reads and do not run: a loop the target needs re-runs fully unless all its members are cached (the loop node\'s own entry is optional), and a node re-runs when a    running node reads a port of it that is not cached; a loop counts as a whole through its external inputs). Ancestors with no cache entry are fine as long as    nothing cached sits below them: they simply run, and an empty map is valid. Each message names the nodes concerned. 3. The cached outputs: every table output must be a location `{remote}<workflowId>/<nodeId>/<executionFolder>/output.<port>.parquet`    of the node and port it is sent for, under a run **owned by the caller**. A location under another tenant\'s run    and one under a run that does not exist give the identical message, so run ids cannot be probed. Flow variables go    on the `$variable` port as an object; a failed result (`$error`, or status `FAILED`) is not accepted.  An empty or omitted `nodeToOutputsMap` is valid: every ancestor then runs together with the target. A body with a NUL character is rejected like on `POST /api/v1/workflow`.  On success the run is recorded (`PENDING`, `workflowType` `IPartialWorkflow`, the cached outputs already on its `nodeToOutputMap`) and started; the response returns its workflow id. Status, cancel and terminate work as for any run.  The output preview (`GET /api/v1/data/{workflowId}/nodes/{nodeId}/outputs/{outputId}`) of a partial run follows a reused output\'s stored producer reference after checking that the caller owns the producing run. The same applies to unrelated nodes that keep cached outputs.  Not idempotent: every call starts a new run.
+         * @summary Start a partial workflow run
+         * @param {StartPartialWorkflowRequest} startPartialWorkflowRequest The workflow, the target node and the cached outputs.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async startPartialWorkflow(startPartialWorkflowRequest: StartPartialWorkflowRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<StartWorkflowResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.startPartialWorkflow(startPartialWorkflowRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['WorkflowsApi.startPartialWorkflow']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          *  Starts one run of a complete workflow (the content of a `.cwf` file), owned by the caller. The workbench calls this when the user runs the open workflow.  The workflow is first checked exactly like `POST /api/v1/workflow/validate`: unique node ids, every node id 1 to 64 letters, digits or underscores (`^[A-Za-z0-9_]{1,64}$`; the workbench\'s numeric ids qualify), every `data.nodeModel` registered, edge endpoints and ports, no self or duplicate edges, one edge per input port, no cycles, and every node\'s `properties` against the **registered** properties schema (the `propertiesSchema`, `inputs` and `outputs` in the body are ignored), the workflow `name` must be a valid URI path (it becomes the run\'s `workflowUri`), and the workflow `version` must be a supported workflow format version, any integer from 1 to 1 inclusive (a version outside that range is a 400 that names the range; a body without `version` is a 400 \"Failed to read request\"; a `version` that is not a JSON integer, such as `1.0`, `\"1\"`, `true` or `null`, is a 400 whose detail says the version must be an integer). An invalid workflow is rejected with every problem listed, and nothing is stored or started. A node type whose worker has not registered yet is an error: retry once the worker is up.  A body with a NUL character (`\\u0000`) in any string value or object key (node properties, ids, names, nested values) is rejected with 400 before it is read, because PostgreSQL cannot store it. This applies to every JSON body of this API.  On success the run is recorded (`PENDING`) and a Temporal workflow is started; the response returns its workflow id. Status then streams over MQTT (`continuum/workflow/execution/{workflowId}/update`) and is mirrored into `GET /api/v1/workflow-runs/{workflowId}`. Not idempotent: every call starts a new run.
          * @summary Start a workflow run
          * @param {ContinuumWorkflowModel} continuumWorkflowModel The workflow to run.
@@ -279,6 +387,26 @@ export const WorkflowsApiFactory = function (configuration?: Configuration, base
             return localVarFp.cancelWorkflow(requestParameters.workflowId, requestParameters.reason, options).then((request) => request(axios, basePath));
         },
         /**
+         *  Computes the flow variables `targetNodeId` has, using the same fan-in and loop-carry rule a real run applies (`FlowVariableMerger`/`LoopCarriedVariables`): a node\'s own variables plus everything its ancestors set, nearest-declared-input-port wins on a name clash, and a loop\'s entry members see what the loop\'s members carried out of an earlier iteration instead of what is fanned in from outside.  Two different workbench views call this, which is why the response tells `origin` and `scope` apart for every variable: - the CEL condition/property picker asks before a node has run, so it only cares what the node could read as input   (every variable comes back `origin: inherited`, since the target itself has not set anything yet); it is meant to   offer autocompletion and explain where a name comes from while the user is still writing an expression. - the Node Outputs dialog\'s Flow Variables tab asks after a node has run: the same inherited set, folded with   whatever the node\'s own cached output (`nodeToOutputsMap[targetNodeId]`) shows it set itself, labelling each   variable `set` (only the node set it), `inherited` (only inherited) or `overridden` (the node replaced what it   would otherwise have inherited; `inheritedValue` keeps the replaced value for a tooltip like the tab used to render   on its own).  Nothing is fetched from storage and no run is required: `nodeToOutputsMap` carries whichever node outputs the editor already has cached (the same shape as `POST /api/v1/workflow/partial`\'s request, or a finished run\'s `nodeToOutputMap`), and a node missing from it simply contributes no variables of its own; `someAncestorNotRun` says whether that happened anywhere upstream of the target, so a picker can warn its list may be incomplete, and `onlyBuiltIn` says whether nothing but the built-in `iteration` counter is known at all. `conflicts` lists every name that reached the target through two parents with different values, so a UI can explain a choice the same way the Node Outputs tab used to (an info note next to the value that was kept).  The workflow itself is **not** validated against the live node registry (only its graph shape is used), so this also works while the workflow is still invalid or mid-edit; a cyclic graph (never produced by a saved workflow, but possible mid-edit) answers as if the nodes on the cycle had produced nothing, rather than failing.  `targetNodeId` may be a loop node itself, answering from the loop\'s own condition\'s point of view (its end-of-iteration variables) rather than a regular node\'s inherited ones, since a loop box has no input ports in the workflow model. A loop\'s carried variables prefer ground truth: when `nodeToOutputsMap` already holds the loop node\'s own output (a finished run stores the loop\'s real carried set there, for display), that is used as is; only when it is missing is the carried set approximated from the single cached snapshot, as if it were the result of exactly one iteration starting with nothing carried (accurate for zero or one iterations, a reasonable preview beyond that, but not a replay of a many-iteration run). The built-in `iteration` counter is always offered (its real, already-run value when the target\'s own cached output has one, otherwise a representative `1`) whenever the target is a loop node or sits inside one, and never otherwise.  Read-only and idempotent: nothing is stored, started or changed.
+         * @summary Get the flow variables a node has, and where each comes from
+         * @param {WorkflowsApiGetFlowVariablesRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getFlowVariables(requestParameters: WorkflowsApiGetFlowVariablesRequest, options?: RawAxiosRequestConfig): AxiosPromise<FlowVariablesResponse> {
+            return localVarFp.getFlowVariables(requestParameters.flowVariablesRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *  Starts one run of a workflow that executes the **target** node and the ancestors it needs. Every ancestor with a reusable cached result (carrying the source ports a running node reads) is reused and not re-run; every ancestor without one runs in the same run, in dependency order, so the target can always run. Ancestor loops run again as a whole. Every other node ends `NOT_REQUESTED` (never scheduled, counted as done). It is meant for the workbench editor, to run the part of the workflow in front of the node the user is looking at.  The request is checked completely **before** a run row or a Temporal workflow exists; a rejected request stores and starts nothing. In order, the first failing stage answers with every problem of that stage: 1. The whole `workflow` is checked exactly like `POST /api/v1/workflow` (same errors, same limits). 2. The partial rules: `targetNodeId` is a node of the workflow; every key of `nodeToOutputsMap` is a node of the    workflow; every cached entry holds a reusable result; the target has no output (a target inside a loop makes the whole    loop the target); nothing downstream of the target has an output; and every cached node has all of its own upstream    providers cached too and not running again (a cached node is only reusable when the nodes it reads from are cached    with the port it reads and do not run: a loop the target needs re-runs fully unless all its members are cached (the loop node\'s own entry is optional), and a node re-runs when a    running node reads a port of it that is not cached; a loop counts as a whole through its external inputs). Ancestors with no cache entry are fine as long as    nothing cached sits below them: they simply run, and an empty map is valid. Each message names the nodes concerned. 3. The cached outputs: every table output must be a location `{remote}<workflowId>/<nodeId>/<executionFolder>/output.<port>.parquet`    of the node and port it is sent for, under a run **owned by the caller**. A location under another tenant\'s run    and one under a run that does not exist give the identical message, so run ids cannot be probed. Flow variables go    on the `$variable` port as an object; a failed result (`$error`, or status `FAILED`) is not accepted.  An empty or omitted `nodeToOutputsMap` is valid: every ancestor then runs together with the target. A body with a NUL character is rejected like on `POST /api/v1/workflow`.  On success the run is recorded (`PENDING`, `workflowType` `IPartialWorkflow`, the cached outputs already on its `nodeToOutputMap`) and started; the response returns its workflow id. Status, cancel and terminate work as for any run.  The output preview (`GET /api/v1/data/{workflowId}/nodes/{nodeId}/outputs/{outputId}`) of a partial run follows a reused output\'s stored producer reference after checking that the caller owns the producing run. The same applies to unrelated nodes that keep cached outputs.  Not idempotent: every call starts a new run.
+         * @summary Start a partial workflow run
+         * @param {WorkflowsApiStartPartialWorkflowRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        startPartialWorkflow(requestParameters: WorkflowsApiStartPartialWorkflowRequest, options?: RawAxiosRequestConfig): AxiosPromise<StartWorkflowResponse> {
+            return localVarFp.startPartialWorkflow(requestParameters.startPartialWorkflowRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          *  Starts one run of a complete workflow (the content of a `.cwf` file), owned by the caller. The workbench calls this when the user runs the open workflow.  The workflow is first checked exactly like `POST /api/v1/workflow/validate`: unique node ids, every node id 1 to 64 letters, digits or underscores (`^[A-Za-z0-9_]{1,64}$`; the workbench\'s numeric ids qualify), every `data.nodeModel` registered, edge endpoints and ports, no self or duplicate edges, one edge per input port, no cycles, and every node\'s `properties` against the **registered** properties schema (the `propertiesSchema`, `inputs` and `outputs` in the body are ignored), the workflow `name` must be a valid URI path (it becomes the run\'s `workflowUri`), and the workflow `version` must be a supported workflow format version, any integer from 1 to 1 inclusive (a version outside that range is a 400 that names the range; a body without `version` is a 400 \"Failed to read request\"; a `version` that is not a JSON integer, such as `1.0`, `\"1\"`, `true` or `null`, is a 400 whose detail says the version must be an integer). An invalid workflow is rejected with every problem listed, and nothing is stored or started. A node type whose worker has not registered yet is an error: retry once the worker is up.  A body with a NUL character (`\\u0000`) in any string value or object key (node properties, ids, names, nested values) is rejected with 400 before it is read, because PostgreSQL cannot store it. This applies to every JSON body of this API.  On success the run is recorded (`PENDING`) and a Temporal workflow is started; the response returns its workflow id. Status then streams over MQTT (`continuum/workflow/execution/{workflowId}/update`) and is mirrored into `GET /api/v1/workflow-runs/{workflowId}`. Not idempotent: every call starts a new run.
          * @summary Start a workflow run
          * @param {WorkflowsApiStartWorkflowRequest} requestParameters Request parameters.
@@ -324,6 +452,26 @@ export interface WorkflowsApiCancelWorkflowRequest {
      * Why the run is cancelled; passed to the run\&#39;s cancellation signal.
      */
     readonly reason?: string
+}
+
+/**
+ * Request parameters for getFlowVariables operation in WorkflowsApi.
+ */
+export interface WorkflowsApiGetFlowVariablesRequest {
+    /**
+     * The workflow, the target node and whichever node outputs are already cached.
+     */
+    readonly flowVariablesRequest: FlowVariablesRequest
+}
+
+/**
+ * Request parameters for startPartialWorkflow operation in WorkflowsApi.
+ */
+export interface WorkflowsApiStartPartialWorkflowRequest {
+    /**
+     * The workflow, the target node and the cached outputs.
+     */
+    readonly startPartialWorkflowRequest: StartPartialWorkflowRequest
 }
 
 /**
@@ -374,6 +522,28 @@ export class WorkflowsApi extends BaseAPI {
      */
     public cancelWorkflow(requestParameters: WorkflowsApiCancelWorkflowRequest, options?: RawAxiosRequestConfig) {
         return WorkflowsApiFp(this.configuration).cancelWorkflow(requestParameters.workflowId, requestParameters.reason, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *  Computes the flow variables `targetNodeId` has, using the same fan-in and loop-carry rule a real run applies (`FlowVariableMerger`/`LoopCarriedVariables`): a node\'s own variables plus everything its ancestors set, nearest-declared-input-port wins on a name clash, and a loop\'s entry members see what the loop\'s members carried out of an earlier iteration instead of what is fanned in from outside.  Two different workbench views call this, which is why the response tells `origin` and `scope` apart for every variable: - the CEL condition/property picker asks before a node has run, so it only cares what the node could read as input   (every variable comes back `origin: inherited`, since the target itself has not set anything yet); it is meant to   offer autocompletion and explain where a name comes from while the user is still writing an expression. - the Node Outputs dialog\'s Flow Variables tab asks after a node has run: the same inherited set, folded with   whatever the node\'s own cached output (`nodeToOutputsMap[targetNodeId]`) shows it set itself, labelling each   variable `set` (only the node set it), `inherited` (only inherited) or `overridden` (the node replaced what it   would otherwise have inherited; `inheritedValue` keeps the replaced value for a tooltip like the tab used to render   on its own).  Nothing is fetched from storage and no run is required: `nodeToOutputsMap` carries whichever node outputs the editor already has cached (the same shape as `POST /api/v1/workflow/partial`\'s request, or a finished run\'s `nodeToOutputMap`), and a node missing from it simply contributes no variables of its own; `someAncestorNotRun` says whether that happened anywhere upstream of the target, so a picker can warn its list may be incomplete, and `onlyBuiltIn` says whether nothing but the built-in `iteration` counter is known at all. `conflicts` lists every name that reached the target through two parents with different values, so a UI can explain a choice the same way the Node Outputs tab used to (an info note next to the value that was kept).  The workflow itself is **not** validated against the live node registry (only its graph shape is used), so this also works while the workflow is still invalid or mid-edit; a cyclic graph (never produced by a saved workflow, but possible mid-edit) answers as if the nodes on the cycle had produced nothing, rather than failing.  `targetNodeId` may be a loop node itself, answering from the loop\'s own condition\'s point of view (its end-of-iteration variables) rather than a regular node\'s inherited ones, since a loop box has no input ports in the workflow model. A loop\'s carried variables prefer ground truth: when `nodeToOutputsMap` already holds the loop node\'s own output (a finished run stores the loop\'s real carried set there, for display), that is used as is; only when it is missing is the carried set approximated from the single cached snapshot, as if it were the result of exactly one iteration starting with nothing carried (accurate for zero or one iterations, a reasonable preview beyond that, but not a replay of a many-iteration run). The built-in `iteration` counter is always offered (its real, already-run value when the target\'s own cached output has one, otherwise a representative `1`) whenever the target is a loop node or sits inside one, and never otherwise.  Read-only and idempotent: nothing is stored, started or changed.
+     * @summary Get the flow variables a node has, and where each comes from
+     * @param {WorkflowsApiGetFlowVariablesRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getFlowVariables(requestParameters: WorkflowsApiGetFlowVariablesRequest, options?: RawAxiosRequestConfig) {
+        return WorkflowsApiFp(this.configuration).getFlowVariables(requestParameters.flowVariablesRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *  Starts one run of a workflow that executes the **target** node and the ancestors it needs. Every ancestor with a reusable cached result (carrying the source ports a running node reads) is reused and not re-run; every ancestor without one runs in the same run, in dependency order, so the target can always run. Ancestor loops run again as a whole. Every other node ends `NOT_REQUESTED` (never scheduled, counted as done). It is meant for the workbench editor, to run the part of the workflow in front of the node the user is looking at.  The request is checked completely **before** a run row or a Temporal workflow exists; a rejected request stores and starts nothing. In order, the first failing stage answers with every problem of that stage: 1. The whole `workflow` is checked exactly like `POST /api/v1/workflow` (same errors, same limits). 2. The partial rules: `targetNodeId` is a node of the workflow; every key of `nodeToOutputsMap` is a node of the    workflow; every cached entry holds a reusable result; the target has no output (a target inside a loop makes the whole    loop the target); nothing downstream of the target has an output; and every cached node has all of its own upstream    providers cached too and not running again (a cached node is only reusable when the nodes it reads from are cached    with the port it reads and do not run: a loop the target needs re-runs fully unless all its members are cached (the loop node\'s own entry is optional), and a node re-runs when a    running node reads a port of it that is not cached; a loop counts as a whole through its external inputs). Ancestors with no cache entry are fine as long as    nothing cached sits below them: they simply run, and an empty map is valid. Each message names the nodes concerned. 3. The cached outputs: every table output must be a location `{remote}<workflowId>/<nodeId>/<executionFolder>/output.<port>.parquet`    of the node and port it is sent for, under a run **owned by the caller**. A location under another tenant\'s run    and one under a run that does not exist give the identical message, so run ids cannot be probed. Flow variables go    on the `$variable` port as an object; a failed result (`$error`, or status `FAILED`) is not accepted.  An empty or omitted `nodeToOutputsMap` is valid: every ancestor then runs together with the target. A body with a NUL character is rejected like on `POST /api/v1/workflow`.  On success the run is recorded (`PENDING`, `workflowType` `IPartialWorkflow`, the cached outputs already on its `nodeToOutputMap`) and started; the response returns its workflow id. Status, cancel and terminate work as for any run.  The output preview (`GET /api/v1/data/{workflowId}/nodes/{nodeId}/outputs/{outputId}`) of a partial run follows a reused output\'s stored producer reference after checking that the caller owns the producing run. The same applies to unrelated nodes that keep cached outputs.  Not idempotent: every call starts a new run.
+     * @summary Start a partial workflow run
+     * @param {WorkflowsApiStartPartialWorkflowRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public startPartialWorkflow(requestParameters: WorkflowsApiStartPartialWorkflowRequest, options?: RawAxiosRequestConfig) {
+        return WorkflowsApiFp(this.configuration).startPartialWorkflow(requestParameters.startPartialWorkflowRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

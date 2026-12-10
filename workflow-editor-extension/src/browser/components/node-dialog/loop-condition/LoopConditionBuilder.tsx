@@ -6,12 +6,24 @@
 import * as React from 'react';
 import { Alert, Box, CircularProgress, Typography } from '@mui/material';
 import {
-    builderFieldsForQuery,
+    adaptRulesToFields,
+    builderFieldsWithChoices,
     fromCel,
     preserveBuilderLiteralTypes,
     toCel,
 } from '../../../../common/LoopConditionQuery';
 import type { LoopConditionGroup } from '../../../../common/LoopConditionQuery';
+import {
+    builderOperatorsForType,
+    choicesFromResponse,
+    FLOW_VARIABLES_LOADING_HINT,
+    flowVariablesErrorHint,
+    NO_VARIABLES_HINT,
+    SOME_UPSTREAM_NOT_RUN_HINT,
+} from '../../../../common/FlowVariablePresentation';
+import { useFlowVariables } from '../useFlowVariables';
+import { ConditionValidationContext } from './useConditionValidation';
+import { FlowVariableFieldSelector } from './FlowVariableFieldSelector';
 import './LoopConditionBuilder.css';
 
 interface LoopConditionBuilderProps {
@@ -53,7 +65,19 @@ export function LoopConditionBuilder({ onChange, value }: LoopConditionBuilderPr
     const [loadError, setLoadError] = React.useState(false);
     const [query, setQuery] = React.useState<LoopConditionGroup>(() => queryForBuilder(value));
     const lastEmittedValue = React.useRef<string | null>(null);
-    const fields = React.useMemo(() => builderFieldsForQuery(query), [query]);
+    const { workflow, loopId, flowVariableOutputs } = React.useContext(ConditionValidationContext);
+    const variablesState = useFlowVariables(workflow as never, loopId, flowVariableOutputs);
+    const flowVariables = React.useMemo(
+        () => (variablesState.status === 'ready'
+            ? choicesFromResponse(variablesState.response, (id) => workflow?.nodes.find((node) => node.id === id)?.data?.title)
+            : undefined),
+        [variablesState, workflow]);
+    const fields = React.useMemo(() => builderFieldsWithChoices(query, flowVariables?.choices ?? []), [query, flowVariables]);
+    const operatorsForField = React.useCallback((fieldName: string) => {
+        const type = fields.find((field) => field.name === fieldName)?.fieldType ?? 'unknown';
+        const allowed = builderOperatorsForType(type);
+        return BUILDER_OPERATORS.filter((operator) => allowed.includes(operator.name));
+    }, [fields]);
 
     React.useEffect(() => {
         let mounted = true;
@@ -93,13 +117,33 @@ export function LoopConditionBuilder({ onChange, value }: LoopConditionBuilderPr
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Operators array uses simplified types compatible with RQB runtime.
     return (
         <Box className="loop-condition-builder">
+            {variablesState.status === 'loading' && (
+                <Typography variant="caption" color="text.secondary" data-testid="loop-condition-variables-loading" sx={{ display: 'block', mb: 1 }}>
+                    {FLOW_VARIABLES_LOADING_HINT}
+                </Typography>
+            )}
+            {variablesState.status === 'error' && (
+                <Typography variant="caption" color="text.secondary" data-testid="loop-condition-variables-error" sx={{ display: 'block', mb: 1 }}>
+                    {flowVariablesErrorHint(variablesState.message)}
+                </Typography>
+            )}
+            {flowVariables && !flowVariables.onlyBuiltIn && flowVariables.someUpstreamNotRun && (
+                <Typography variant="caption" color="text.secondary" data-testid="loop-condition-variables-partial-hint" sx={{ display: 'block', mb: 1 }}>
+                    {SOME_UPSTREAM_NOT_RUN_HINT}
+                </Typography>
+            )}
+            {flowVariables?.onlyBuiltIn && (
+                <Typography variant="caption" color="text.secondary" data-testid="loop-condition-variables-hint" sx={{ display: 'block', mb: 1 }}>
+                    {NO_VARIABLES_HINT}
+                </Typography>
+            )}
             {React.createElement(QBuilder, {
                 query,
                 fields,
                 getDefaultField: fields[0]?.name,
                 parseNumbers: 'strict-limited',
                 onQueryChange: (nextQuery: LoopConditionGroup) => {
-                    const typedQuery = preserveBuilderLiteralTypes(nextQuery, query);
+                    const typedQuery = adaptRulesToFields(preserveBuilderLiteralTypes(nextQuery, query), query, fields);
                     setQuery(typedQuery);
                     const celText = toCel(typedQuery);
                     if (celText) {
@@ -108,6 +152,8 @@ export function LoopConditionBuilder({ onChange, value }: LoopConditionBuilderPr
                     }
                 },
                 operators: BUILDER_OPERATORS as any,
+                getOperators: operatorsForField,
+                controlElements: { fieldSelector: FlowVariableFieldSelector },
                 showNotToggle: true,
             })}
         </Box>

@@ -1,10 +1,10 @@
 import { IWorkflow } from "@continuum/core";
 import { IStartWorkflowResponse } from "@continuum/core";
 import { injectable } from "@theia/core/shared/inversify";
-import type { ContinuumWorkflowModel } from "../../generated/api-server";
+import type { StartPartialWorkflowRequest } from "../../generated/api-server";
 import { requirePathSegment } from "../../common/SafeEncoding";
-import { readStartedWorkflowId, startNetworkFailure, StartWorkflowError } from "../../common/StartWorkflowResult";
-import { NO_CONTENT_REQUEST_OPTIONS, reply, requireOk, workflowsApi } from "./ApiClients";
+import { readStartedWorkflow, readStartedWorkflowId, startNetworkFailure, StartWorkflowError, type StartedWorkflow } from "../../common/StartWorkflowResult";
+import { NO_CONTENT_REQUEST_OPTIONS, reply, requireOk, toWorkflowModel, workflowsApi } from "./ApiClients";
 
 @injectable()
 export default class WorkflowService {
@@ -17,11 +17,39 @@ export default class WorkflowService {
      */
     async activateWorkflow(workflow: IWorkflow): Promise<IStartWorkflowResponse> {
         try {
-            // The editor's reactflow nodes are the wire shape of the spec's WorkflowNode; the server validates it.
+            // The editor's reactflow nodes are the wire shape of the spec's WorkflowNode once the fields the model
+            // requires are filled (a node never clicked has no `selected`); the server validates the rest.
             const response = await reply(workflowsApi.startWorkflow({
-                continuumWorkflowModel: workflow as unknown as ContinuumWorkflowModel,
+                continuumWorkflowModel: toWorkflowModel(workflow),
             }));
             return { workflowId: await readStartedWorkflowId(response) };
+        } catch (error) {
+            if (error instanceof StartWorkflowError) {
+                throw error;
+            }
+            throw startNetworkFailure(error);
+        }
+    }
+
+    /**
+     * Starts a partial run: only the target node (or the whole loop it is in) runs, the nodes in front of it are
+     * taken from `nodeToOutputsMap`. Resolves with the new run's id and the server's warnings; rejects with a
+     * `StartWorkflowError` carrying the server's reason (for example the nodes that still lack a result).
+     */
+    async startPartialWorkflow(request: {
+        workflow: IWorkflow;
+        targetNodeId: string;
+        nodeToOutputsMap: StartPartialWorkflowRequest['nodeToOutputsMap'];
+    }): Promise<StartedWorkflow> {
+        try {
+            const response = await reply(workflowsApi.startPartialWorkflow({
+                startPartialWorkflowRequest: {
+                    workflow: toWorkflowModel(request.workflow),
+                    targetNodeId: request.targetNodeId,
+                    nodeToOutputsMap: request.nodeToOutputsMap,
+                },
+            }));
+            return await readStartedWorkflow(response);
         } catch (error) {
             if (error instanceof StartWorkflowError) {
                 throw error;

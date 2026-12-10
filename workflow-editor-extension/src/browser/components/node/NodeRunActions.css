@@ -1,0 +1,42 @@
+/* Run controls of a node (placed in the node header): revealed while the node is hovered, focused or selected (only Settings is always visible). Colours reuse the settings-button tokens. */
+.node-run-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.node-run-action.MuiIconButton-root {
+  padding: 3px;
+  color: var(--mui-palette-text-secondary);
+}
+
+.node-run-action.MuiIconButton-root:hover:not(:disabled) {
+  color: var(--mui-palette-secondary-readable, var(--mui-palette-secondary-main));
+  background: color-mix(in srgb, var(--mui-palette-secondary-main) 14%, transparent);
+}
+
+/* Offline marker in a node header: always visible, never shrinks, so the header keeps its layout. */
+.node-offline-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  color: var(--mui-palette-warning-main, #ed6c02);
+}
+
+.node-run-action-wrapper {
+  display: inline-flex;
+}
+
+/* Hidden at rest but kept in the layout (no jump on hover) and in the tab order; focus-within reveals them again. */
+.node-run-actions .node-run-action-wrapper {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.react-flow__node:hover .node-run-actions .node-run-action-wrapper,
+.react-flow__node:focus-within .node-run-actions .node-run-action-wrapper,
+.react-flow__node.selected .node-run-actions .node-run-action-wrapper {
+  opacity: 1;
+  pointer-events: auto;
+}

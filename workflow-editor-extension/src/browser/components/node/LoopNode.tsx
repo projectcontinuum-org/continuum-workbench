@@ -20,7 +20,7 @@ import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
 import { isNodeWorking, NodeStatusBadge } from './NodeStatusPresentation';
-import { nodeStatusClass, nodeStatusPresentation } from '../../../common/ExecutionStatusPresentation';
+import { displayedNodeStatus, nodeStatusClass, nodeStatusPresentation } from '../../../common/ExecutionStatusPresentation';
 import {
     conditionShortFormat,
     loopConditionChipText,
@@ -35,6 +35,8 @@ import { LOOP_FILL_ALPHA } from '../../../common/LoopTint';
 import '@reactflow/node-resizer/dist/style.css';
 import './LoopNode.css';
 import { useLoopTint } from './useLoopTint';
+import NodeRunActions from './NodeRunActions';
+import NodeOfflineIcon from './NodeOfflineIcon';
 
 const CONDITION_MAX_LENGTH = 36;
 
@@ -67,7 +69,7 @@ function LoopNode({
     const nodeData = data as unknown as LoopNodeCanvasData;
     const collapsed = nodeData.collapsed ?? false;
     const conditionText = (nodeData.properties?.condition as string) ?? DEFAULT_LOOP_CONDITION;
-    const status = nodeData.status ?? NodeStatus.CONFIGURED;
+    const status = displayedNodeStatus(nodeData.status) ?? NodeStatus.CONFIGURED;
     const statusPresentation = nodeStatusPresentation(status);
     const fits = fitsBuilder(conditionText);
     const parsed = fits ? parseCondition(conditionText) : null;
@@ -197,6 +199,8 @@ function LoopNode({
                     )}
                 </Box>
                 <Box className="loop-node-actions">
+                    <NodeRunActions nodeId={id} isLoop />
+                    <NodeOfflineIcon nodeId={id} />
                     {isWorking && (
                         <CircularProgress
                             size={18}

@@ -11,12 +11,15 @@ import { IBaseNodeData, NodeStatus, StageStatus } from "@continuum/core";
 import "./BaseNode.css";
 import { Box, CircularProgress, Grid, IconButton, Step, StepLabel, Stepper, Tooltip, Typography } from "@mui/material";
 import { isNodeWorking, NodeStatusBadge, nodeStatusColor, nodeStatusLabel } from "./NodeStatusPresentation";
-import { nodeStatusClass } from "../../../common/ExecutionStatusPresentation";
+import { displayedNodeStatus, nodeStatusClass } from "../../../common/ExecutionStatusPresentation";
 import { useMUIThemeStore } from "../../store/MUIThemeStore";
 import { mirage } from 'ldrs'
 import DynamicIcon from "../utils/DynamicIcon";
 import { useLoopMembership } from "../../hooks/useLoopMembership";
 import { useLoopTint } from "./useLoopTint";
+import NodeRunActions from "./NodeRunActions";
+import NodeOfflineIcon from "./NodeOfflineIcon";
+import { useNodeRun } from "../workflow-editor/NodeRunContext";
 
 mirage.register()
 
@@ -59,6 +62,9 @@ export interface BaseNodeProps extends NodeProps<IBaseNodeData> {
 export default function BaseNode(props: BaseNodeProps) {
     const [theme] = useMUIThemeStore((state)=>([state.theme]))
     const loopMembership = useLoopMembership(props.id);
+    const status = displayedNodeStatus(props.data.status);
+    const hasRunControls = useNodeRun() !== undefined;
+    const hasHeader = Boolean(loopMembership || props.onOpenSettings || hasRunControls);
     const memberTint = useLoopTint(loopMembership?.nestingDepth ?? 0);
 
     return (
@@ -70,44 +76,11 @@ export default function BaseNode(props: BaseNodeProps) {
         style={loopMembership ? { ['--loop-member-tint' as string]: memberTint } : undefined}
         className={[
           "node-body",
-          nodeStatusClass(props.data.status),
+          nodeStatusClass(status),
           loopMembership ? "loop-member" : null,
         ].filter(Boolean).join(" ")}
         position="relative"
       >
-        {props.onOpenSettings && (
-          <Tooltip title="Node settings" disableInteractive>
-            <IconButton
-              size="small"
-              className="nodrag nopan node-settings-button"
-              aria-label="Open node settings"
-              data-testid={`node-settings-button-${props.id}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                props.onOpenSettings?.();
-              }}
-              onDoubleClick={(event) => event.stopPropagation()}
-            >
-              <SettingsOutlinedIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        )}
-        {loopMembership && (
-          <Box className="loop-member-badge">
-            <LoopIcon
-              className="loop-member-icon"
-              fontSize="small"
-              data-testid={`loop-icon-${props.id}`}
-            />
-            <Typography 
-              className="loop-member-id"
-              variant="caption"
-              title={`Parent loop: #${loopMembership.parentLoopId}`}
-            >
-              #{loopMembership.parentLoopId}
-            </Typography>
-          </Box>
-        )}
         <Grid
           container
           direction="column"
@@ -130,6 +103,52 @@ export default function BaseNode(props: BaseNodeProps) {
         </Grid>
         <Grid className="node-content">
           <Box className="inner">
+          {hasHeader && (
+          <Box className="node-header" data-testid={`node-header-${props.id}`}>
+            <Box className="node-header-lead">
+              <Typography className="node-header-id" title={`Node ID: ${props.id}`}>
+                #{props.id}
+              </Typography>
+        {loopMembership && (
+          <Box className="loop-member-badge">
+            <LoopIcon
+              className="loop-member-icon"
+              fontSize="small"
+              data-testid={`loop-icon-${props.id}`}
+            />
+            <Typography 
+              className="loop-member-id"
+              variant="caption"
+              title={`Parent loop: #${loopMembership.parentLoopId}`}
+            >
+              #{loopMembership.parentLoopId}
+            </Typography>
+          </Box>
+        )}
+            </Box>
+            <Box className="node-header-controls" role="toolbar" aria-label="Node controls">
+        <NodeRunActions nodeId={props.id} />
+        <NodeOfflineIcon nodeId={props.id} />
+        {props.onOpenSettings && (
+          <Tooltip title="Node settings" disableInteractive>
+            <IconButton
+              size="small"
+              className="nodrag nopan node-settings-button"
+              aria-label="Open node settings"
+              data-testid={`node-settings-button-${props.id}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                props.onOpenSettings?.();
+              }}
+              onDoubleClick={(event) => event.stopPropagation()}
+            >
+              <SettingsOutlinedIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
+            </Box>
+          </Box>
+          )}
             <Box className="body">
               {props.data.icon && (
                 <DynamicIcon icon={props.data.icon} fontSize="large" />
@@ -143,15 +162,17 @@ export default function BaseNode(props: BaseNodeProps) {
                     </Typography>
                   </Tooltip>
                 )}
-                <Typography variant="caption" sx={{ display: 'block', color: 'text.disabled', fontSize: '0.65rem' }}>
-                  #{props.id}
-                </Typography>
-                {props.data.status && (
+                {!hasHeader && (
+                  <Typography variant="caption" sx={{ display: 'block', color: 'text.disabled', fontSize: '0.65rem' }}>
+                    #{props.id}
+                  </Typography>
+                )}
+                {status && (
                   <Typography
                     variant="caption"
-                    sx={{ display: 'block', color: nodeStatusColor(props.data.status), fontWeight: 500 }}
+                    sx={{ display: 'block', color: nodeStatusColor(status), fontWeight: 500 }}
                   >
-                    {nodeStatusLabel(props.data.status)}
+                    {nodeStatusLabel(status)}
                   </Typography>
                 )}
                 {props.data.nodeProgress?.totalDurationMs && (
@@ -161,7 +182,7 @@ export default function BaseNode(props: BaseNodeProps) {
                 )}
               </Box>
 
-              {props.data.status == NodeStatus.BUSY && (
+              {status == NodeStatus.BUSY && (
                 <Box className="progress">
                   <CircularProgress
                     size={28}
@@ -176,15 +197,15 @@ export default function BaseNode(props: BaseNodeProps) {
                   />
                 </Box>
               )}
-              {(props.data.status == NodeStatus.PRE_PROCESSING || props.data.status == NodeStatus.POST_PROCESSING) && (
+              {(status == NodeStatus.PRE_PROCESSING || status == NodeStatus.POST_PROCESSING) && (
                 <Box className="progress">
                   <l-mirage color={theme.palette.primary.readable ?? theme.palette.primary.main} />
                 </Box>
               )}
 
-              {!isNodeWorking(props.data.status) && (
+              {!isNodeWorking(status) && (
                 <Box className="status-badge">
-                  <NodeStatusBadge status={props.data.status} />
+                  <NodeStatusBadge status={status} />
                 </Box>
               )}
             </Box>

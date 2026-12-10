@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { encodePathSegment, requirePathSegment, mqttTopicLevel, rsqlComparison, rsqlQuote, svgToDataUri, utf8ToBase64 } from './SafeEncoding';
+import { encodePathSegment, isPathSegment, requirePathSegment, mqttTopicLevel, rsqlComparison, rsqlQuote, svgToDataUri, utf8ToBase64 } from './SafeEncoding';
 
 test('encodePathSegment: dot segments are rejected, "../x" is encoded into one segment', () => {
     for (const bad of ['', '.', '..']) {
@@ -16,6 +16,23 @@ test('requirePathSegment: returns a valid segment unchanged (the generated clien
     for (const bad of ['', '.', '..']) {
         assert.throws(() => requirePathSegment(bad), /Invalid URL path segment/);
     }
+});
+
+test('requirePathSegment: a node-type id is a dotted name, which is fine; only the bare dot segments are refused', () => {
+    // The registry looks node types up by a dotted id in the path, so a dotted id must pass untouched.
+    assert.equal(requirePathSegment('org.example.MyNode'), 'org.example.MyNode');
+    assert.equal(requirePathSegment('...'), '...');
+    assert.throws(() => requirePathSegment('..'), /Invalid URL path segment: ".."/);
+});
+
+test('isPathSegment: true exactly for the values requirePathSegment lets through', () => {
+    for (const value of ['', '.', '..', '...', 'a', 'a/b c', '../x', 'org.example.MyNode', '.hidden', 'a..']) {
+        let accepted = true;
+        try { requirePathSegment(value); } catch { accepted = false; }
+        assert.equal(isPathSegment(value), accepted, JSON.stringify(value));
+    }
+    assert.equal(isPathSegment('..'), false);
+    assert.equal(isPathSegment('org.example.MyNode'), true);
 });
 
 test('rsqlQuote: wraps in double quotes and escapes backslash and double quote', () => {
