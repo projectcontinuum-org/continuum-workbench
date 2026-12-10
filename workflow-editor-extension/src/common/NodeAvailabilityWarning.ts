@@ -111,6 +111,53 @@ export function unavailableLabelsByModel(entries: ReadonlyArray<UnavailableNodeE
     return new Map(entries.map((entry) => [entry.nodeModel, nodeUnavailableLabel(entry)]));
 }
 
+/**
+ * The node type of every canvas node, by node id. Only this (not positions, selection or sizes) decides which offline
+ * icon a node shows, so two indexes that are equal (`sameNodeModelIndex`) give the same icons whatever else changed.
+ */
+export function nodeModelIndex(nodes: ReadonlyArray<NodeLike>): ReadonlyMap<string, string> {
+    const index = new Map<string, string>();
+    for (const node of nodes) {
+        const model = node.data?.nodeModel;
+        if (typeof model === 'string' && model !== '') {
+            index.set(node.id, model);
+        }
+    }
+    return index;
+}
+
+/** Whether two indexes name the same node types for the same node ids. */
+export function sameNodeModelIndex(left: ReadonlyMap<string, string>, right: ReadonlyMap<string, string>): boolean {
+    if (left === right) {
+        return true;
+    }
+    if (left.size !== right.size) {
+        return false;
+    }
+    for (const [id, model] of left) {
+        if (right.get(id) !== model) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * The lookup a node's offline icon asks: the icon text for the node id, `undefined` when the node's type is live or
+ * unknown to the warning. Built from the banner's entries and the node-type index, so a lookup only needs to be
+ * replaced when one of those changes, not on every drag tick of the canvas.
+ */
+export function availabilityLabelLookup(
+    entries: ReadonlyArray<UnavailableNodeEntry>,
+    index: ReadonlyMap<string, string>,
+): (nodeId: string) => string | undefined {
+    const labels = unavailableLabelsByModel(entries);
+    return (nodeId) => {
+        const model = index.get(nodeId);
+        return model === undefined ? undefined : labels.get(model);
+    };
+}
+
 /** What the editor shows of the availability check: the entries of the last good answer and whether the last re-check failed. */
 export interface AvailabilityCheckState {
     entries: UnavailableNodeEntry[];

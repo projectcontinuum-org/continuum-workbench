@@ -1,5 +1,5 @@
 import { allInputsConnected } from '../../../common/NodePlayPresentation';
-import { settingsDialogResetOffer } from '../../../common/PartialRunMessages';
+import { settingsDialogResetOffer, startFailureReason } from '../../../common/PartialRunMessages';
 import "reactflow/dist/base.css";
 import './WorkflowEditor.css';
 
@@ -21,16 +21,21 @@ import { useLoopCanvas } from './useLoopCanvas';
 import { LoopCanvasNodeProvider } from './LoopCanvasNode';
 import { NodeRunProvider } from './NodeRunContext';
 import { useEditorRun } from './useEditorRun';
+import type { EditorPreparation } from './useEditorRun';
+import { useStableValue } from './useStableValue';
 import { useNodeAvailabilityWarning } from './useNodeAvailabilityWarning';
 import UnavailableNodesBanner from './UnavailableNodesBanner';
 import { NodeAvailabilityProvider } from './NodeAvailabilityContext';
-import { unavailableLabelsByModel } from '../../../common/NodeAvailabilityWarning';
+import { availabilityLabelLookup, nodeModelIndex, sameNodeModelIndex } from '../../../common/NodeAvailabilityWarning';
 import RunStatusPanel from './RunStatusPanel';
 import EditorOutputDialog from './EditorOutputDialog';
 import WorkflowNodeDefinitionRefresher from '../../service/WorkflowNodeDefinitionRefresher';
-import { runBlockedMessage, unregisteredModels } from '../../../common/NodeDefinitionRefresh';
-import { fullRunBlock } from '../../../common/UnregisteredNodeBlock';
-import type { PreparedNodes } from './useEditorRun';
+import { useBackgroundDefinitionRefresh } from './useBackgroundDefinitionRefresh';
+import { isLookupCancelled } from '../../../common/NodeDefinitionRefresh';
+import { applyDefinitions, NodeDataLike } from '../../../common/NodeDefinitionMerge';
+import { completePreparation, isRefused } from '../../../common/RunPreparation';
+import { decideRun } from '../../../common/PlayDecision';
+import { createStartGuard, runExclusive } from '../../../common/StartGuard';
 import { isEditorLocked } from '../../../common/EditorLock';
 import { withoutRunFieldsOf, withoutRunFieldsOfEdges } from '../../../common/NodeRunData';
 import type { PartialRunCache } from '../../../common/PartialRunCache';
@@ -67,6 +72,13 @@ export interface WorkflowEditorProps {
     onRunCacheChange?: (cache: PartialRunCache) => void,
     /** Refreshed node definitions are about to replace the editor's nodes; lets the owner adopt them without counting them as an edit. */
     onDefinitionsRefreshed?: (nodes: IWorkflow['nodes']) => void,
+    /**
+     * The one definition refresher of the owning widget: every node-definition lookup of this editor (the background
+     * refresh after it mounts, Run, Play) goes through it, so they share one queue and one request per node type.
+     */
+    definitionRefresher: WorkflowNodeDefinitionRefresher,
+    /** A node definition could not be refreshed in the background; the saved one is used. Shown without blocking. */
+    onDefinitionWarning?: (message: string) => void,
 }
 
 export interface WorkflowEditorRef {
@@ -84,7 +96,7 @@ export interface WorkflowEditorRef {
     hasNodeOutputs: (nodeId: string) => boolean;
 }
 
-const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ workflow, onChange, onContextMenu, onHistoryChange, onRunSuccess, onRunFailure, onTopologyError, onConfirmLoopDelete, onPlayRejected, onPlayWarnings, onPlayStopError, onRunUnconfirmed, initialRunCache, onRunCacheChange, onDefinitionsRefreshed }, ref) => {
+const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ workflow, onChange, onContextMenu, onHistoryChange, onRunSuccess, onRunFailure, onTopologyError, onConfirmLoopDelete, onPlayRejected, onPlayWarnings, onPlayStopError, onRunUnconfirmed, initialRunCache, onRunCacheChange, onDefinitionsRefreshed, definitionRefresher, onDefinitionWarning }, ref) => {
     const reactFlowRef = useRef<HTMLDivElement | null>(null);
     const workflowService = React.useMemo(() => new WorkflowService(), []);
     const [flowEdges, setFlowEdges] = React.useState(workflow.edges);
@@ -120,30 +132,46 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
         onHistoryChange?.();
     }, [onHistoryChange]);
 
-    const nodesRef = useRef(flowNodes);
-    nodesRef.current = flowNodes;
+    // The graph as the editor holds it right now. A start that waits on lookups reads it again when they return, so
+    // it is built from the graph at that moment and nodes and edges always belong together.
+    const latestGraphRef = useRef({ nodes: flowNodes, edges: flowEdges });
+    latestGraphRef.current = { nodes: flowNodes, edges: flowEdges };
     const availability = useNodeAvailabilityWarning(flowNodes);
-    const definitionRefresher = React.useMemo(() => new WorkflowNodeDefinitionRefresher(), []);
+    // One start (Run or Play) at a time: a second click while one is being prepared is ignored.
+    const startGuard = React.useMemo(() => createStartGuard(), []);
     /**
-     * Before a run starts: every node's definition must be current. One failed lookup refuses the start and nothing is
-     * applied; on success the refreshed nodes replace the editor's (without counting as a user edit by themselves).
+     * Puts fetched definitions into the nodes the editor holds right now (so edits made while the lookups ran are kept)
+     * and lets the owner adopt them as its baseline first, so the refresh alone never counts as a user edit.
      */
-    const refreshForRun = React.useCallback(async (): Promise<PreparedNodes | { error: string }> => {
+    const adoptDefinitions = React.useCallback((definitions: ReadonlyMap<string, NodeDataLike>) => {
+        const refreshed = applyDefinitions(latestGraphRef.current.nodes, definitions);
+        if (refreshed === latestGraphRef.current.nodes) return;
+        onDefinitionsRefreshed?.(refreshed as IWorkflow['nodes']);
+        setFlowNodes((current) => applyDefinitions(current, definitions) as typeof current);
+    }, [onDefinitionsRefreshed]);
+    // The saved workflow is on screen already: its definitions are refreshed in the background, never waited for.
+    useBackgroundDefinitionRefresh({ refresher: definitionRefresher, initialNodes: flowNodes, adoptDefinitions, onWarning: onDefinitionWarning });
+    /**
+     * Before a run starts: every node's definition must be current. One failed lookup (or one that never answers within
+     * the timeout) refuses the start and nothing is applied; on success the definitions are applied to the nodes as
+     * they are when the lookups return, so edits made meanwhile are kept, and the editor takes them over (without
+     * counting as a user edit by themselves). Lookups the background refresh is still running are joined, not repeated,
+     * and are served before the rest of the queue.
+     */
+    const refreshForRun = React.useCallback(async (): Promise<EditorPreparation> => {
         // Warning only: the availability check runs alongside and never delays or blocks the run.
         availability.checkNow();
-        const result = await definitionRefresher.refresh(nodesRef.current, 'all-or-nothing');
-        if (!result.ok) {
-            return { error: runBlockedMessage(result.failures) };
+        const result = await definitionRefresher.refresh(latestGraphRef.current.nodes, 'all-or-nothing', 'run');
+        const prepared = completePreparation(latestGraphRef.current, result);
+        if (!isRefused(prepared) && prepared.definitionsChanged) {
+            adoptDefinitions(result.definitions);
         }
-        if (result.changed) {
-            onDefinitionsRefreshed?.(result.nodes as IWorkflow['nodes']);
-            setFlowNodes(result.nodes as typeof flowNodes);
-        }
-        return { nodes: result.nodes as IWorkflow['nodes'], unregistered: unregisteredModels(result.failures) };
-    }, [definitionRefresher, onDefinitionsRefreshed, availability.checkNow]);
+        return prepared;
+    }, [definitionRefresher, adoptDefinitions, availability.checkNow]);
 
     const editorRun = useEditorRun({
-        prepareNodes: refreshForRun,
+        prepareRun: refreshForRun,
+        startGuard,
         nodes: flowNodes,
         edges: flowEdges,
         workflowMeta: { version: workflow.version, name: workflow.name },
@@ -164,51 +192,52 @@ const WorkflowEditor = forwardRef<WorkflowEditorRef, WorkflowEditorProps>(({ wor
         reset: editorRun.resetNode,
         inputsConnected: (nodeId: string) => allInputsConnected(nodeId, flowNodes, flowEdges),
     }), [flowNodes, flowEdges, isLocked, editorRun.playNode, editorRun.hasOutputs, editorRun.openOutputs, editorRun.canReset, editorRun.resetNode]);
-    // The offline icon of a node reuses the banner's availability result; no extra request.
-    const nodeAvailability = React.useMemo(() => {
-        const labels = unavailableLabelsByModel(availability.entries);
-        const modelById = new Map(flowNodes.map((n) => [n.id, n.data?.nodeModel as string | undefined]));
-        return (nodeId: string) => {
-            const model = modelById.get(nodeId);
-            return model === undefined ? undefined : labels.get(model);
-        };
-    }, [availability.entries, flowNodes]);
+    // The offline icon of a node reuses the banner's availability result; no extra request. It only depends on which
+    // node has which type, so it keeps its identity while nodes are merely moved, selected or resized.
+    const modelIndex = useStableValue(nodeModelIndex(flowNodes), sameNodeModelIndex);
+    const nodeAvailability = React.useMemo(
+        () => availabilityLabelLookup(availability.entries, modelIndex),
+        [availability.entries, modelIndex]);
     const isLockedRef = useRef(isLocked);
     isLockedRef.current = isLocked;
     const shownRun = visibleRun(editorRun.runState);
 
     const onRun = React.useCallback(async () => {
         if (isLockedRef.current) return;
-        const prepared = await refreshForRun();
-        if ('error' in prepared) {
-            onRunFailure?.(prepared.error);
-            return;
-        }
-        // The platform cannot run a node type that is not registered and would wait for it: refuse the start.
-        const unregisteredBlock = fullRunBlock(prepared.nodes, prepared.unregistered);
-        if (unregisteredBlock) {
-            onRunFailure?.(unregisteredBlock);
-            return;
-        }
-        let workflowId: string;
-        try {
-            const response = await workflowService.activateWorkflow({
-                version: workflow.version,
-                name: workflow.name,
-                active: true,
-                edges: flowEdges,
-                nodes: prepared.nodes as typeof flowNodes,
-            });
-            workflowId = response.workflowId;
-        } catch (error) {
-            // The start failed. Say so, with the reason: showing "started successfully" would point at a run that
-            // does not exist. The callback is separate from onRunSuccess so the widget can use its notification channel.
-            console.error(error);
-            onRunFailure?.(error instanceof Error ? error.message : String(error));
-            return;
-        }
-        onRunSuccess?.(workflowId);
-    }, [flowEdges, refreshForRun, onRunSuccess, onRunFailure]);
+        // Holds the guard until the start is settled, so a second click (or a Play) cannot start another run meanwhile.
+        await runExclusive(startGuard, async () => {
+            let workflowId: string;
+            try {
+                const prepared = await refreshForRun();
+                // A run may have taken the editor while the definitions were loading.
+                if (isLockedRef.current) return;
+                // The platform cannot run a node type that is not registered and would wait for it: refuse the start.
+                const decision = decideRun(prepared);
+                if (decision.kind === 'rejected') {
+                    onRunFailure?.(decision.message);
+                    return;
+                }
+                const response = await workflowService.activateWorkflow({
+                    version: workflow.version,
+                    name: workflow.name,
+                    active: true,
+                    edges: decision.edges as typeof flowEdges,
+                    nodes: decision.nodes as typeof flowNodes,
+                });
+                workflowId = response.workflowId;
+            } catch (error) {
+                // The editor was closed while the definitions were loading: there is nobody to tell.
+                if (isLookupCancelled(error)) return;
+                // The start failed, or something unexpected broke while preparing it. Say so, with the reason: showing
+                // "started successfully" would point at a run that does not exist. The callback is separate from
+                // onRunSuccess so the widget can use its notification channel.
+                console.error(error);
+                onRunFailure?.(startFailureReason(error));
+                return;
+            }
+            onRunSuccess?.(workflowId);
+        });
+    }, [startGuard, refreshForRun, workflowService, workflow.version, workflow.name, onRunSuccess, onRunFailure]);
 
     const onOpenScheduleMenu = React.useCallback((event: React.MouseEvent<HTMLElement>) => {
         setScheduleMenuAnchor(event.currentTarget);

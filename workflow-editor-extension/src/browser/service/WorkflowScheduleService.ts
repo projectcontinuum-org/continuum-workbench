@@ -2,7 +2,7 @@ import { ICreateWorkflowScheduleRequest, IWorkflowSchedule } from "@continuum/co
 import { injectable } from "@theia/core/shared/inversify";
 import type { WorkflowSchedule } from "../../generated/api-server";
 import { requirePathSegment } from "../../common/SafeEncoding";
-import { NO_CONTENT_REQUEST_OPTIONS, reply, requireOk, workflowSchedulesApi } from "./ApiClients";
+import { NO_CONTENT_REQUEST_OPTIONS, reply, requireOk, toWorkflowModel, workflowSchedulesApi } from "./ApiClients";
 
 /**
  * The workbench shows the schedule's own fields plus the path of the workflow it runs (the snapshot's `name`); the
@@ -32,8 +32,9 @@ export default class WorkflowScheduleService {
                 name: request.name,
                 cronExpression: request.cronExpression,
                 timeZone: request.timeZone,
-                // The editor's reactflow nodes are the wire shape of the spec's WorkflowNode; the server validates it.
-                continuumWorkflowModel: request.continuumWorkflowModel as unknown as WorkflowSchedule['continuumWorkflowModel'],
+                // The editor's reactflow nodes are the wire shape of the spec's WorkflowNode once the fields the model
+                // requires are filled (a node never clicked has no `selected`); the server validates the rest.
+                continuumWorkflowModel: toWorkflowModel(request.continuumWorkflowModel),
             },
         }));
         requireOk(response, 'create schedule');

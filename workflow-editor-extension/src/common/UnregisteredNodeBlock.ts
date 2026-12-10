@@ -20,14 +20,17 @@ export function unregisteredNodes<N extends UnregisteredNodeLike>(nodes: Readonl
     return nodes.filter((node) => typeof node.data?.nodeModel === 'string' && models.has(node.data.nodeModel));
 }
 
-/** The error naming the nodes (title and node type) that must be registered again before the run can start. */
+/**
+ * The error naming the nodes (title and node type) that must be registered again before the run can start. A complete
+ * sentence without a lead-in: the place that shows it says what could not start.
+ */
 export function unregisteredBlockMessage(nodes: ReadonlyArray<UnregisteredNodeLike>): string {
     const names = nodes.map((node) => {
         const model = node.data?.nodeModel ?? node.id;
         return node.data?.title && node.data.title !== model ? `${node.data.title} (${model})` : model;
     });
     const subject = names.length === 1 ? `${names[0]} is not registered` : `${names.join(', ')} are not registered`;
-    return `Not started: ${subject} and cannot run. Register ${names.length === 1 ? 'it' : 'them'} again, then try again.`;
+    return `${subject} and cannot run. Register ${names.length === 1 ? 'it' : 'them'} again, then try again.`;
 }
 
 /** A full Run executes every node, so any unregistered node blocks it. Undefined when the run may start. */

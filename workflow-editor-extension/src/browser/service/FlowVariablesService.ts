@@ -1,6 +1,6 @@
-import type { ContinuumWorkflowModel, FlowVariablesResponse } from '../../generated/api-server';
+import type { FlowVariablesResponse } from '../../generated/api-server';
 import { FlowVariablesQuery, flowVariablesQueryKey } from '../../common/FlowVariablePresentation';
-import { reply, workflowsApi } from './ApiClients';
+import { reply, toWorkflowModel, workflowsApi } from './ApiClients';
 
 const MAX_CACHED_ANSWERS = 20;
 
@@ -34,7 +34,7 @@ export default class FlowVariablesService {
         try {
             response = await reply(workflowsApi.getFlowVariables({
                 flowVariablesRequest: {
-                    workflow: query.workflow as unknown as ContinuumWorkflowModel,
+                    workflow: toWorkflowModel(query.workflow),
                     targetNodeId: query.targetNodeId,
                     nodeToOutputsMap: query.nodeToOutputsMap as never,
                 },

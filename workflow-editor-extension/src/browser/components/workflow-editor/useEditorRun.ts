@@ -13,19 +13,30 @@ import {
 import { isTerminalStatus } from '../../../common/AwaitFinalStatus';
 import { PartialRunSession } from '../../../common/PartialRunSession';
 import { EditorRunEvent, EditorRunState, idleRunState, isRunLocked, reduceRunState } from '../../../common/EditorRunState';
-import { emptyCache, evict, PartialRunCache, record, select } from '../../../common/PartialRunCache';
+import { emptyCache, evict, PartialRunCache, record } from '../../../common/PartialRunCache';
 import { FingerprintGraph, graphFingerprint } from '../../../common/NodeFingerprint';
 import { executionImpact, resetScopeOfAll } from '../../../common/PartialRunScope';
-import { playBlock } from '../../../common/UnregisteredNodeBlock';
+import { decidePlay } from '../../../common/PlayDecision';
+import type { Preparation } from '../../../common/RunPreparation';
+import { runExclusive, StartGuard } from '../../../common/StartGuard';
 import { pickRunData } from '../../../common/NodeRunData';
 import { mergeRunDisplay } from '../../../common/MergedRunDisplay';
 import { canReset, nodeHasOutputs, previewSource } from '../../../common/NodePlayPresentation';
-import { playRejectedMessage, UNCONFIRMED_RUN_MESSAGE } from '../../../common/PartialRunMessages';
+import { playRejectedMessage, startFailureReason, UNCONFIRMED_RUN_MESSAGE } from '../../../common/PartialRunMessages';
+import { isLookupCancelled } from '../../../common/NodeDefinitionRefresh';
+
+/** What a start is prepared from: the editor's graph at one moment and the node types that are not registered. */
+export type EditorPreparation = Preparation<IWorkflow['nodes'][number], IWorkflow['edges'][number]>;
 
 export interface EditorRunOptions {
     nodes: IWorkflow['nodes'];
     edges: IWorkflow['edges'];
     workflowMeta: Pick<IWorkflow, 'version' | 'name'>;
+    /**
+     * Shared with the Run button: while a start is being prepared no other Run or Play may start, so one click cannot
+     * become two runs.
+     */
+    startGuard: StartGuard;
     onPlayRejected?: (message: string) => void;
     onPlayWarnings?: (warnings: string[]) => void;
     onPlayStopError?: (message: string) => void;
@@ -37,16 +48,11 @@ export interface EditorRunOptions {
     /** Called with the nodes a Reset cleared, so the owner can remove the run state of those nodes and their edges from the workflow it holds. */
     onScopeReset?: (nodeIds: ReadonlySet<string>) => void;
     /**
-     * Called before a Play starts: resolves to the nodes to run with (their definitions refreshed) and the node types
-     * the registry does not know, or to an error that stops the Play before anything is sent.
+     * Called before a Play starts: resolves to the graph to run (definitions refreshed, nodes and edges from the same
+     * moment) and the node types the registry does not know, or to an error that stops the Play before anything is sent.
+     * Without it the Play starts from the nodes and edges the hook was last given.
      */
-    prepareNodes?: () => Promise<PreparedNodes | { error: string }>;
-}
-
-/** The nodes a run starts with and the node types that are not registered (they cannot run). */
-export interface PreparedNodes {
-    nodes: IWorkflow['nodes'];
-    unregistered: string[];
+    prepareRun?: () => Promise<EditorPreparation>;
 }
 
 function nodeStatusesOf(state: EditorRunState): Record<string, string | undefined> {
@@ -76,7 +82,6 @@ export function useEditorRun(options: EditorRunOptions) {
     const sessionRef = React.useRef<PartialRunSession<IWorkflow> | undefined>(undefined);
     const optionsRef = React.useRef(options);
     optionsRef.current = options;
-    const preparingRef = React.useRef(false);
     const [outputsNodeId, setOutputsNodeId] = React.useState<string | null>(null);
 
     /**
@@ -120,34 +125,24 @@ export function useEditorRun(options: EditorRunOptions) {
 
     React.useEffect(() => () => sessionRef.current?.dispose(), []);
 
-    const playNode = React.useCallback(async (targetNodeId: string) => {
-        if (isRunLocked(stateRef.current) || preparingRef.current) return;
-        let nodes = optionsRef.current.nodes;
-        let unregistered: string[] = [];
-        if (optionsRef.current.prepareNodes) {
-            preparingRef.current = true;
-            try {
-                const prepared = await optionsRef.current.prepareNodes();
-                if ('error' in prepared) {
-                    optionsRef.current.onPlayRejected?.(prepared.error);
-                    return;
-                }
-                nodes = prepared.nodes;
-                unregistered = prepared.unregistered;
-            } finally {
-                preparingRef.current = false;
-            }
-            if (isRunLocked(stateRef.current)) return;
-        }
-        const graph: FingerprintGraph = { nodes, edges: optionsRef.current.edges };
-        // Ancestors without a valid cached result are left out: the platform runs them in the same run.
-        const nodeToOutputsMap = select(cacheRef.current, graph, targetNodeId);
-        // A node type the registry does not know cannot run: refuse a Play that would have to execute it.
-        const blocked = playBlock(nodes, graph, targetNodeId, new Set(Object.keys(nodeToOutputsMap)), unregistered);
-        if (blocked) {
-            optionsRef.current.onPlayRejected?.(blocked);
+    /**
+     * Prepares and starts a Play. Runs under the start guard, so nothing else starts meanwhile and the guard is handed
+     * back however this ends (a refused preparation, a refused decision, a failed start).
+     */
+    const startPlay = React.useCallback(async (targetNodeId: string) => {
+        const prepare = optionsRef.current.prepareRun;
+        // Without a preparation step the graph is the one the editor holds right now.
+        const preparation: EditorPreparation = prepare
+            ? await prepare()
+            : { nodes: optionsRef.current.nodes, edges: optionsRef.current.edges, unregistered: [], definitionsChanged: false };
+        // A run may have taken the editor while the definitions were loading.
+        if (isRunLocked(stateRef.current)) return;
+        const decision = decidePlay(preparation, cacheRef.current, targetNodeId);
+        if (decision.kind === 'rejected') {
+            optionsRef.current.onPlayRejected?.(decision.message);
             return;
         }
+        const { graph, nodeToOutputsMap } = decision;
         reusedRef.current = new Set(Object.keys(nodeToOutputsMap));
         startGraphRef.current = graph;
         dispatch({ type: 'start-requested', targetNodeId, graphFingerprint: graphFingerprint(graph) });
@@ -169,6 +164,25 @@ export function useEditorRun(options: EditorRunOptions) {
         });
         if (started?.warnings.length) optionsRef.current.onPlayWarnings?.(started.warnings);
     }, [dispatch]);
+
+    const playNode = React.useCallback(async (targetNodeId: string) => {
+        if (isRunLocked(stateRef.current)) return;
+        await runExclusive(optionsRef.current.startGuard, async () => {
+            try {
+                await startPlay(targetNodeId);
+            } catch (error) {
+                // The editor was closed while the definitions were loading: nothing started and nobody is left to tell.
+                if (isLookupCancelled(error)) return;
+                // Refusals and failed starts are reported where they happen; this is for something unexpected breaking
+                // in between. Nothing started (a run that is already under way is not a failed start), so hand the
+                // editor back if it was waiting for one and tell the user why.
+                console.error(error);
+                if (stateRef.current.kind !== 'running') {
+                    dispatch({ type: 'start-failed', message: startFailureReason(error) });
+                }
+            }
+        });
+    }, [startPlay, dispatch]);
 
     const askSession = React.useCallback(async (action: 'stop' | 'terminate') => {
         try {

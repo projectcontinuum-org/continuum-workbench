@@ -1,11 +1,26 @@
 import { settingsDialogResetOffer } from './PartialRunMessages';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { RESET_TO_CHANGE_SETTINGS_MESSAGE, playRejectedMessage } from './PartialRunMessages';
+import { RESET_TO_CHANGE_SETTINGS_MESSAGE, playRejectedMessage, startFailureReason } from './PartialRunMessages';
 
 describe('PartialRunMessages', () => {
     it('prefixes a server rejection', () => {
         assert.equal(playRejectedMessage('nope'), 'Could not start the partial run. nope');
+    });
+});
+
+describe('startFailureReason', () => {
+    it('uses the message of an unexpected error', () => {
+        assert.equal(startFailureReason(new Error('socket closed')), 'socket closed');
+        assert.equal(startFailureReason('plain text'), 'plain text');
+    });
+    it('never leaves the user with an empty reason', () => {
+        for (const empty of [new Error(''), new Error('   '), '', undefined, null]) {
+            assert.equal(startFailureReason(empty), 'An unexpected error occurred.');
+        }
+    });
+    it('reads well after both lead-ins', () => {
+        assert.equal(playRejectedMessage(startFailureReason(new Error('boom'))), 'Could not start the partial run. boom');
     });
 });
 

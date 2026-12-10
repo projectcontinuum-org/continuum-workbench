@@ -1,10 +1,10 @@
 import { IWorkflow } from "@continuum/core";
 import { IStartWorkflowResponse } from "@continuum/core";
 import { injectable } from "@theia/core/shared/inversify";
-import type { ContinuumWorkflowModel, StartPartialWorkflowRequest } from "../../generated/api-server";
+import type { StartPartialWorkflowRequest } from "../../generated/api-server";
 import { requirePathSegment } from "../../common/SafeEncoding";
 import { readStartedWorkflow, readStartedWorkflowId, startNetworkFailure, StartWorkflowError, type StartedWorkflow } from "../../common/StartWorkflowResult";
-import { NO_CONTENT_REQUEST_OPTIONS, reply, requireOk, workflowsApi } from "./ApiClients";
+import { NO_CONTENT_REQUEST_OPTIONS, reply, requireOk, toWorkflowModel, workflowsApi } from "./ApiClients";
 
 @injectable()
 export default class WorkflowService {
@@ -17,9 +17,10 @@ export default class WorkflowService {
      */
     async activateWorkflow(workflow: IWorkflow): Promise<IStartWorkflowResponse> {
         try {
-            // The editor's reactflow nodes are the wire shape of the spec's WorkflowNode; the server validates it.
+            // The editor's reactflow nodes are the wire shape of the spec's WorkflowNode once the fields the model
+            // requires are filled (a node never clicked has no `selected`); the server validates the rest.
             const response = await reply(workflowsApi.startWorkflow({
-                continuumWorkflowModel: workflow as unknown as ContinuumWorkflowModel,
+                continuumWorkflowModel: toWorkflowModel(workflow),
             }));
             return { workflowId: await readStartedWorkflowId(response) };
         } catch (error) {
@@ -43,7 +44,7 @@ export default class WorkflowService {
         try {
             const response = await reply(workflowsApi.startPartialWorkflow({
                 startPartialWorkflowRequest: {
-                    workflow: request.workflow as unknown as ContinuumWorkflowModel,
+                    workflow: toWorkflowModel(request.workflow),
                     targetNodeId: request.targetNodeId,
                     nodeToOutputsMap: request.nodeToOutputsMap,
                 },

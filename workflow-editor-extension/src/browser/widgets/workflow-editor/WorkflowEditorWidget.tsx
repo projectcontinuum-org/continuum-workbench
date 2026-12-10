@@ -35,14 +35,10 @@ import { preparePaste } from '../../../common/PasteHandler';
 import { LOCKED_ACTION_MESSAGE } from '../../../common/EditorLock';
 import { failureToastText } from '../../../common/FailureToast';
 import WorkflowNodeDefinitionRefresher from '../../service/WorkflowNodeDefinitionRefresher';
-import { openWarning } from '../../../common/NodeDefinitionRefresh';
-import { decideAfterLookup } from '../../../common/ReloadAfterLookup';
 import { parseWorkflowFile, restoreRunCache } from '../../../common/WorkflowFileFormat';
 import { emptyCache, PartialRunCache } from '../../../common/PartialRunCache';
 import { targetsOfAddedEdges } from '../../../common/EdgeDeletion';
 
-/** How long opening or reloading waits for one definition lookup before falling back to the saved definition. */
-const DEFINITION_LOOKUP_TIMEOUT_MS = 5000;
 const SUPPORTED_VERSIONS: SupportedVersionRange = { min: WORKFLOW_SUPPORTED_VERSION_MIN, max: WORKFLOW_SUPPORTED_VERSION_MAX };
 
 export const WorkflowEditorWidgetOptions = Symbol('WorkflowEditorWidgetOptions');
@@ -79,8 +75,11 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
     protected editorKey = 0;
     protected reloadTimer?: ReturnType<typeof setTimeout>;
     protected reloadPromptOpen = false;
-    /** Counts reloads so that a slower, older one cannot replace the result of a newer one. */
-    protected reloadGeneration = 0;
+    /**
+     * The one refresher of this editor: the background refresh after open and reload, Run and Play all look node
+     * definitions up through it (one queue, one request per node type). Closing the widget disposes it.
+     */
+    protected readonly definitionRefresher = new WorkflowNodeDefinitionRefresher();
     /** Why the file was refused (unsupported format version), shown in place of the editor when nothing is loaded. */
     protected unsupportedReason?: string;
     /** The refused file text last reported, so repeated change events for the same text do not repeat the error. */
@@ -126,6 +125,8 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
         this.node.addEventListener('focusin', this.handleFocusIn);
         this.node.addEventListener('focusout', this.handleFocusOut);
         this.node.addEventListener('mousemove', this.handleMouseMove);
+        // Closing the editor drops the queued node-definition lookups and ignores the answers that still arrive.
+        this.toDispose.push(Disposable.create(() => this.definitionRefresher.dispose()));
 
         this.loadFileContent();
         this.watchFile();
@@ -152,7 +153,9 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
                 if (bytesArray.length > 0) {
                     const content = new TextDecoder().decode(bytesArray);
                     try {
-                        const parsed = await this.withFreshDefinitions(await this.parseWorkflow(content));
+                        // The workflow is shown as saved, at once. Its node definitions are refreshed in the background
+                        // once the editor is on screen (see WorkflowEditor); nothing waits for the network here.
+                        const parsed = await this.parseWorkflow(content);
                         this.workflow = parsed.workflow;
                         this.runCache = parsed.runCache;
                         this.workflowDocument.reset(this.workflow, content);
@@ -221,10 +224,11 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
      * writing. They reach the file with the next save. A workflow-level `id` in an old file is not read, so the next
      * save drops it. Pure: it shows nothing; the callers decide what the user sees.
      * The file is either the workflow itself or the workflow wrapped together with the partial-run results (see
-     * WorkflowFileFormat). The results are restored only for nodes whose definition is unchanged; unreadable results
-     * are ignored and never keep the workflow from opening.
+     * WorkflowFileFormat). The results are restored for the nodes as saved; when the background refresh later changes a
+     * node's definition its result no longer matches and is neither shown nor reused. Unreadable results are ignored
+     * and never keep the workflow from opening.
      */
-    protected async parseWorkflow(content: string): Promise<{ workflow: IWorkflow, runCache: PartialRunCache, storedRunCache: ReturnType<typeof parseWorkflowFile>['storedRunCache'] }> {
+    protected async parseWorkflow(content: string): Promise<{ workflow: IWorkflow, runCache: PartialRunCache }> {
         const { workflow: raw, storedRunCache } = parseWorkflowFile(content);
         const refusal = unsupportedFileVersionReason(raw?.version, SUPPORTED_VERSIONS, this._uri.path.base);
         if (refusal) {
@@ -233,35 +237,12 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
         const workflow = new Workflow(raw);
         workflow.version = workflowVersionOrDefault(raw.version, WORKFLOW_SUPPORTED_VERSION_MAX);
         workflow.name = this._uri.path.toString();
-        return { workflow, runCache: restoreRunCache(storedRunCache, workflow), storedRunCache };
+        return { workflow, runCache: restoreRunCache(storedRunCache, workflow) };
     }
 
-    /**
-     * Refreshes the embedded node definitions from the registry for a workflow that is about to be shown (open or
-     * reload). Best effort: when a lookup fails the saved definition of that node is used and the user gets a
-     * non-blocking warning. Nothing is written and the document is not marked edited (the caller makes the refreshed
-     * workflow the document's baseline); the refreshed fields reach the file with the next ordinary save. Results are
-     * restored against the refreshed definitions, so a node whose ports changed does not reuse a stale result.
-     */
-    protected async withFreshDefinitions(parsed: { workflow: IWorkflow, runCache: PartialRunCache, storedRunCache: ReturnType<typeof parseWorkflowFile>['storedRunCache'] }): Promise<{ workflow: IWorkflow, runCache: PartialRunCache }> {
-        try {
-            const result = await new WorkflowNodeDefinitionRefresher().refresh(parsed.workflow.nodes, 'best-effort', { timeoutMs: DEFINITION_LOOKUP_TIMEOUT_MS });
-            const warning = openWarning(result.failures);
-            if (warning) {
-                this.messageService.warn(warning);
-            }
-            if (!result.changed) {
-                return parsed;
-            }
-            const workflow = new Workflow({ ...parsed.workflow, nodes: result.nodes as IWorkflow['nodes'] } as IWorkflow);
-            workflow.version = parsed.workflow.version;
-            workflow.name = parsed.workflow.name;
-            return { workflow, runCache: restoreRunCache(parsed.storedRunCache, workflow) };
-        } catch (error) {
-            console.error('Unable to refresh the node definitions', error);
-            this.messageService.warn('The node definitions could not be refreshed; the saved ones are used.');
-            return parsed;
-        }
+    /** A node definition could not be refreshed in the background: say so without blocking; the saved one is used. */
+    protected handleDefinitionWarning = (message: string): void => {
+        this.messageService.warn(message);
     }
 
     /**
@@ -328,11 +309,10 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
         }
         let workflow: IWorkflow | undefined;
         let runCache: PartialRunCache = emptyCache;
-        let stored: Awaited<ReturnType<WorkflowEditorWidget['parseWorkflow']>>['storedRunCache'];
         let parseOutcome: ParseOutcome = 'ok';
         let refusalReason = '';
         try {
-            ({ workflow, runCache, storedRunCache: stored } = await this.parseWorkflow(content));
+            ({ workflow, runCache } = await this.parseWorkflow(content));
         } catch (ex) {
             parseOutcome = ex instanceof UnsupportedWorkflowVersionError ? 'unsupported' : 'unreadable';
             refusalReason = ex instanceof UnsupportedWorkflowVersionError ? ex.message : '';
@@ -380,26 +360,8 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
             return;
         }
         console.log("Reloading workflow changed on disk", this._uri.toString());
-        const generation = ++this.reloadGeneration;
-        const syncedBefore = this.workflowDocument.syncedContent;
-        const fresh = await this.withFreshDefinitions({ workflow, runCache, storedRunCache: stored });
-        const after = decideAfterLookup({
-            generation,
-            currentGeneration: this.reloadGeneration,
-            hasUnsavedEdits: this.workflowDocument.hasUnsavedEdits(),
-            syncedBefore,
-            syncedAfter: this.workflowDocument.syncedContent,
-        });
-        if (after === 'drop') {
-            return;
-        }
-        if (after === 'rerun') {
-            // The editor moved on while the definitions loaded: read the file again so the normal prompt decides.
-            await this.reloadFromDisk();
-            return;
-        }
-        workflow = fresh.workflow;
-        runCache = fresh.runCache;
+        // The reloaded workflow is shown at once, as saved; its node definitions are refreshed in the background by the
+        // editor that mounts below (the lookups never delay this, and the prompt above never waits for them either).
         this.workflow = workflow;
         this.runCache = runCache;
         this.workflowDocument.reset(workflow, content);
@@ -812,6 +774,8 @@ export default class WorkflowEditorWidget extends ReactWidget implements Navigat
                     runCache={this.runCache}
                     onRunCacheChange={this.handleRunCacheChange}
                     onDefinitionsRefreshed={this.handleDefinitionsRefreshed}
+                    definitionRefresher={this.definitionRefresher}
+                    onDefinitionWarning={this.handleDefinitionWarning}
                     unsupportedReason={this.unsupportedReason}
                     editorKey={this.editorKey}
                     onChange={this.onChange}
@@ -837,6 +801,8 @@ interface WorkflowEditorWidgetHOCProps {
     runCache: PartialRunCache;
     onRunCacheChange: (cache: PartialRunCache) => void;
     onDefinitionsRefreshed: (nodes: IWorkflow['nodes']) => void;
+    definitionRefresher: WorkflowNodeDefinitionRefresher;
+    onDefinitionWarning: (message: string) => void;
     unsupportedReason?: string;
     editorKey: number;
     setReactflow: (reactflow: ReactFlowInstance)=>void;
@@ -859,6 +825,8 @@ function WorkflowEditorWidgetHOC({
         runCache,
         onRunCacheChange,
         onDefinitionsRefreshed,
+        definitionRefresher,
+        onDefinitionWarning,
         unsupportedReason,
         editorKey,
         setReactflow,
@@ -897,6 +865,8 @@ function WorkflowEditorWidgetHOC({
                     initialRunCache={runCache}
                     onRunCacheChange={onRunCacheChange}
                     onDefinitionsRefreshed={onDefinitionsRefreshed}
+                    definitionRefresher={definitionRefresher}
+                    onDefinitionWarning={onDefinitionWarning}
                     onContextMenu={onContextMenu}
                     onHistoryChange={onHistoryChange}
                     onRunSuccess={onRunSuccess}

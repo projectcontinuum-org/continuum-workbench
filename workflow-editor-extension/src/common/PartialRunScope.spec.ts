@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
     ancestorNodes,
     downstreamNodes,
+    executionImpact,
     orderedAncestorUnits,
     requiredFeeds,
     resetScope,
@@ -113,5 +114,48 @@ describe('orderedAncestorUnits', () => {
     it('terminates on a cyclic graph', () => {
         const cyclic: GraphLike = { nodes: [n('a'), n('b'), n('c')], edges: [e('a', 'b'), e('b', 'a'), e('b', 'c')] };
         assert.equal(orderedAncestorUnits('c', cyclic).length, 2);
+    });
+});
+
+describe('executionImpact', () => {
+    const impact = (target: string, reused: string[], graph: GraphLike) => {
+        const { executing, downstream } = executionImpact(target, new Set(reused), graph);
+        return { executing: sorted(executing), downstream: sorted(downstream) };
+    };
+
+    it('executes the target and every ancestor that has no reused result, and the nodes below them are affected', () => {
+        assert.deepEqual(impact('d', [], diamond), { executing: ['a', 'b', 'c', 'd'], downstream: ['b', 'c', 'd', 'z'] });
+        assert.deepEqual(impact('d', ['a'], diamond), { executing: ['b', 'c', 'd'], downstream: ['d', 'z'] });
+        assert.deepEqual(impact('d', ['a', 'b', 'c'], diamond), { executing: ['d'], downstream: ['z'] });
+    });
+
+    it('never touches nodes that are neither ancestors nor below an executing node', () => {
+        // a runs again, so everything below it is affected (c included, though it is not an ancestor of b); x is unrelated.
+        assert.deepEqual(impact('b', [], diamond), { executing: ['a', 'b'], downstream: ['b', 'c', 'd', 'z'] });
+        assert.deepEqual(impact('b', ['a'], diamond), { executing: ['b'], downstream: ['d', 'z'] });
+    });
+
+    it('a source target executes alone', () => {
+        assert.deepEqual(impact('a', [], diamond).executing, ['a']);
+    });
+
+    it('a loop member as target runs the whole loop, nested members included, and what the loop feeds is affected', () => {
+        const wholeLoop = ['L', 'inner', 'k', 'm1', 'm2'];
+        for (const target of ['m1', 'm2', 'k', 'inner', 'L']) {
+            assert.deepEqual(impact(target, ['a', 'p'], loops), { executing: wholeLoop, downstream: ['t'] }, target);
+        }
+    });
+
+    it('a loop in front of the target that is not reused executes all its members together with the providers that are not reused', () => {
+        assert.deepEqual(impact('t', [], loops).executing, ['L', 'a', 'inner', 'k', 'm1', 'm2', 'p', 't']);
+        assert.deepEqual(impact('t', ['a', 'p'], loops).executing, ['L', 'inner', 'k', 'm1', 'm2', 't']);
+    });
+
+    it('a loop in front of the target whose members are all reused executes nothing of it', () => {
+        assert.deepEqual(impact('t', ['a', 'p', 'L', 'm1', 'm2', 'inner', 'k'], loops), { executing: ['t'], downstream: [] });
+    });
+
+    it('a loop counts as reused as soon as one of its nodes is sent as reused, because a loop is only ever sent whole', () => {
+        assert.deepEqual(impact('t', ['a', 'p', 'm1'], loops).executing, ['t']);
     });
 });

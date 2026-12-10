@@ -8,10 +8,18 @@
  * alone, and URL parsers treat "%2e%2e" as ".." too, so these can't be made safe by encoding. Returns the segment.
  */
 export function requirePathSegment(segment: string): string {
-    if (segment === '' || segment === '.' || segment === '..') {
+    if (!isPathSegment(segment)) {
         throw new Error(`Invalid URL path segment: "${segment}"`);
     }
     return segment;
+}
+
+/**
+ * Whether the value can be one URL path segment at all (the values {@link requirePathSegment} refuses cannot). A caller
+ * that looks something up by an id from the user's data can answer "nothing has that id" instead of failing.
+ */
+export function isPathSegment(segment: string): boolean {
+    return segment !== '' && segment !== '.' && segment !== '..';
 }
 
 /** Encode one URL path segment (after {@link requirePathSegment}). */

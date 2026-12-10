@@ -49,4 +49,9 @@ describe('unregisteredBlockMessage', () => {
         assert.match(message, /m\.Gone, Other \(m\.Also\) are not registered/);
         assert.match(message, /Register them again/);
     });
+    it('is a complete sentence without a lead-in, because the place that shows it names what could not start', () => {
+        assert.doesNotMatch(unregisteredBlockMessage([n('b', 'm.Gone', 'm.Gone')]), /^Not started/);
+        assert.equal(unregisteredBlockMessage([n('b', 'm.Gone', 'm.Gone')]), 'm.Gone is not registered and cannot run. Register it again, then try again.');
+        assert.equal(unregisteredBlockMessage([n('b', 'm.Gone', 'Broken')]), 'Broken (m.Gone) is not registered and cannot run. Register it again, then try again.');
+    });
 });

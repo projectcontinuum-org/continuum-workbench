@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    affectedNodeCount, applyCheckOutcome, availabilityRunNote, availabilitySummary, buildAvailabilityWarning, collectNodeModels,
-    INITIAL_CHECK_STATE, nextBannerExpanded, nodeModelsKey, planCheck, resetCheckState, unavailableLabelsByModel,
+    affectedNodeCount, applyCheckOutcome, availabilityLabelLookup, availabilityRunNote, availabilitySummary, buildAvailabilityWarning, collectNodeModels,
+    INITIAL_CHECK_STATE, nextBannerExpanded, nodeModelIndex, nodeModelsKey, planCheck, resetCheckState, sameNodeModelIndex, unavailableLabelsByModel,
     type UnavailableNodeEntry,
 } from './NodeAvailabilityWarning';
 
@@ -72,6 +72,33 @@ test('offline icon text is given per node type with its reason', () => {
     assert.equal(labels.get('a.A'), 'Node is not live: registration expired');
     assert.equal(labels.get('c.C'), 'Node is not live: not registered');
     assert.equal(labels.get('live.L'), undefined);
+});
+
+test('the node-type index ignores everything but id and type, so a drag tick gives an equal index', () => {
+    const before = [{ id: '1', position: { x: 0, y: 0 }, data: { nodeModel: 'a.A', title: 'One' } }, { id: '2', data: { nodeModel: 'c.C' } }];
+    const dragged = [{ id: '1', position: { x: 90, y: 40 }, selected: true, data: { nodeModel: 'a.A', title: 'One' } }, before[1]];
+    assert.equal(sameNodeModelIndex(nodeModelIndex(before), nodeModelIndex(dragged)), true);
+    assert.deepEqual([...nodeModelIndex(before)], [['1', 'a.A'], ['2', 'c.C']]);
+});
+
+test('the node-type index changes when a node is added, removed or gets another type, and skips nodes without a type', () => {
+    const base = nodeModelIndex([node('1', 'a.A'), node('2', 'c.C')]);
+    assert.equal(sameNodeModelIndex(base, nodeModelIndex([node('1', 'a.A'), node('2', 'c.C'), node('3', 'd.D')])), false);
+    assert.equal(sameNodeModelIndex(base, nodeModelIndex([node('1', 'a.A')])), false);
+    assert.equal(sameNodeModelIndex(base, nodeModelIndex([node('1', 'a.A'), node('2', 'x.X')])), false);
+    assert.equal(sameNodeModelIndex(base, nodeModelIndex([node('2', 'c.C'), node('9', 'a.A')])), false);
+    assert.deepEqual([...nodeModelIndex([{ id: '1', data: null }, { id: '2' }, node('3', '')])], []);
+});
+
+test('the availability lookup answers by node id from the entries and the index', () => {
+    const entries = buildAvailabilityWarning([node('1', 'a.A'), node('2', 'c.C'), node('3', 'live.L')], [
+        { nodeId: 'a.A', status: 'EXPIRED' }, { nodeId: 'c.C', status: 'UNKNOWN' }, { nodeId: 'live.L', status: 'LIVE' },
+    ]);
+    const lookup = availabilityLabelLookup(entries, nodeModelIndex([node('1', 'a.A'), node('2', 'c.C'), node('3', 'live.L')]));
+    assert.equal(lookup('1'), 'Node is not live: registration expired');
+    assert.equal(lookup('2'), 'Node is not live: not registered');
+    assert.equal(lookup('3'), undefined);
+    assert.equal(lookup('missing-node'), undefined);
 });
 
 const entry = (nodeModel: string): UnavailableNodeEntry => ({ nodeModel, label: nodeModel, status: 'EXPIRED', reason: 'registration expired', count: 1 });
