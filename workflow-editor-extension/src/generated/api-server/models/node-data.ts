@@ -63,6 +63,9 @@ export interface NodeData {
      * Registered node type: the fully qualified class name of the node model in its feature worker. Decides which worker (task queue) runs the node.
      */
     'nodeModel': string;
+    /**
+     * Latest progress reported by the worker during a run.
+     */
     'nodeProgress'?: NodeProgress | null;
     /**
      * Output ports: port id → port.
@@ -80,6 +83,9 @@ export interface NodeData {
      * JSONForms UI schema the workbench renders the property dialog from. Not used by the backend.
      */
     'propertiesUISchema'?: { [key: string]: any | null; };
+    /**
+     * Per-node override of the Temporal activity retry policy.
+     */
     'retryOptions'?: NodeRetryOptions | null;
     /**
      * Runtime status of the node, set by the orchestrator during a run. Null before the run reaches it.

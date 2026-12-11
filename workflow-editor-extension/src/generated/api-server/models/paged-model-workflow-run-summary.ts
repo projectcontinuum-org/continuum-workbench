@@ -21,7 +21,7 @@ import type { PageMetadata } from './page-metadata';
 import type { WorkflowRunSummary } from './workflow-run-summary';
 
 export interface PagedModelWorkflowRunSummary {
-    'content'?: Array<WorkflowRunSummary>;
-    'page'?: PageMetadata;
+    'content': Array<WorkflowRunSummary>;
+    'page': PageMetadata;
 }
 

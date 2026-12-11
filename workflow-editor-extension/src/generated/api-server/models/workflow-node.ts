@@ -48,6 +48,9 @@ export interface WorkflowNode {
      * Position of the node in the editor canvas.
      */
     'position': CanvasPosition;
+    /**
+     * Absolute canvas position (React Flow). Not used by the backend.
+     */
     'positionAbsolute'?: CanvasPosition | null;
     /**
      * Whether the node is selected in the editor. Not used by the backend.

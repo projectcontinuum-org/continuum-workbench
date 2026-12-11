@@ -37,6 +37,9 @@ export interface NodeExplorerItem {
      * Display name.
      */
     'name': string;
+    /**
+     * For a node: its registered definition (ports, default properties, schemas). Null for categories.
+     */
     'nodeInfo'?: NodeData | null;
     /**
      * Whether this is a category or a node.
