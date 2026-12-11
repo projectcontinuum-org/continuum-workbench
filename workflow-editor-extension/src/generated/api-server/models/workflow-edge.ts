@@ -25,6 +25,9 @@ export interface WorkflowEdge {
      * Whether the editor animates the edge. Set by the orchestrator while data flows.
      */
     'animated'?: boolean | null;
+    /**
+     * Runtime state set by the orchestrator. Absent until the run reaches this edge.
+     */
     'data'?: WorkflowEdgeData | null;
     /**
      * Edge id, unique in the workflow.

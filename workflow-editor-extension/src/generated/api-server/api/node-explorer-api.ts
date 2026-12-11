@@ -74,7 +74,7 @@ export const NodeExplorerApiAxiosParamCreator = function (configuration?: Config
             };
         },
         /**
-         *  Returns the complete definition registered for the exact node id, including its property defaults, JSON Schema, JSONForms UI schema, input and output ports, and display metadata. This lookup is not affected by palette expiry: registrations remain available by exact id while their rows are retained, even when a worker is restarting and the palette no longer lists its nodes. It is not user-scoped and has no side effects. A short registry cache may delay a new registration from appearing.
+         *  Returns the complete definition registered for the exact node id, including its property defaults, JSON Schema, JSONForms UI schema, input and output ports, and display metadata. This lookup is not affected by palette expiry: registrations remain available by exact id while their rows are retained, even when a worker is restarting and the palette no longer lists its nodes. It is not user-scoped and has no side effects. A short registry cache may delay a changed definition of an already-registered node from appearing; a node registered for the first time is found at once.
          * @summary Get a registered node definition
          * @param {string} nodeId Exact registered node model id.
          * @param {*} [options] Override http request option.
@@ -271,7 +271,7 @@ export const NodeExplorerApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         *  Returns the complete definition registered for the exact node id, including its property defaults, JSON Schema, JSONForms UI schema, input and output ports, and display metadata. This lookup is not affected by palette expiry: registrations remain available by exact id while their rows are retained, even when a worker is restarting and the palette no longer lists its nodes. It is not user-scoped and has no side effects. A short registry cache may delay a new registration from appearing.
+         *  Returns the complete definition registered for the exact node id, including its property defaults, JSON Schema, JSONForms UI schema, input and output ports, and display metadata. This lookup is not affected by palette expiry: registrations remain available by exact id while their rows are retained, even when a worker is restarting and the palette no longer lists its nodes. It is not user-scoped and has no side effects. A short registry cache may delay a changed definition of an already-registered node from appearing; a node registered for the first time is found at once.
          * @summary Get a registered node definition
          * @param {string} nodeId Exact registered node model id.
          * @param {*} [options] Override http request option.
@@ -355,7 +355,7 @@ export const NodeExplorerApiFactory = function (configuration?: Configuration, b
             return localVarFp.getNodeAvailability(requestParameters.nodeAvailabilityRequest, options).then((request) => request(axios, basePath));
         },
         /**
-         *  Returns the complete definition registered for the exact node id, including its property defaults, JSON Schema, JSONForms UI schema, input and output ports, and display metadata. This lookup is not affected by palette expiry: registrations remain available by exact id while their rows are retained, even when a worker is restarting and the palette no longer lists its nodes. It is not user-scoped and has no side effects. A short registry cache may delay a new registration from appearing.
+         *  Returns the complete definition registered for the exact node id, including its property defaults, JSON Schema, JSONForms UI schema, input and output ports, and display metadata. This lookup is not affected by palette expiry: registrations remain available by exact id while their rows are retained, even when a worker is restarting and the palette no longer lists its nodes. It is not user-scoped and has no side effects. A short registry cache may delay a changed definition of an already-registered node from appearing; a node registered for the first time is found at once.
          * @summary Get a registered node definition
          * @param {NodeExplorerApiGetNodeDefinitionRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -483,7 +483,7 @@ export class NodeExplorerApi extends BaseAPI {
     }
 
     /**
-     *  Returns the complete definition registered for the exact node id, including its property defaults, JSON Schema, JSONForms UI schema, input and output ports, and display metadata. This lookup is not affected by palette expiry: registrations remain available by exact id while their rows are retained, even when a worker is restarting and the palette no longer lists its nodes. It is not user-scoped and has no side effects. A short registry cache may delay a new registration from appearing.
+     *  Returns the complete definition registered for the exact node id, including its property defaults, JSON Schema, JSONForms UI schema, input and output ports, and display metadata. This lookup is not affected by palette expiry: registrations remain available by exact id while their rows are retained, even when a worker is restarting and the palette no longer lists its nodes. It is not user-scoped and has no side effects. A short registry cache may delay a changed definition of an already-registered node from appearing; a node registered for the first time is found at once.
      * @summary Get a registered node definition
      * @param {NodeExplorerApiGetNodeDefinitionRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.

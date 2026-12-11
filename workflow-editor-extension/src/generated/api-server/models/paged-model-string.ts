@@ -18,7 +18,7 @@
 import type { PageMetadata } from './page-metadata';
 
 export interface PagedModelString {
-    'content'?: Array<string>;
-    'page'?: PageMetadata;
+    'content': Array<string>;
+    'page': PageMetadata;
 }
 

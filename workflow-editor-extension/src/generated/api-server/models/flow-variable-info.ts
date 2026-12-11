@@ -13,9 +13,6 @@
  */
 
 
-// May contain unused imports in some cases
-// @ts-ignore
-import type { Null } from './null';
 
 /**
  * One flow variable the target node has, and where it comes from.
@@ -24,7 +21,7 @@ export interface FlowVariableInfo {
     /**
      * Only present for `origin: overridden`: the value the target would have inherited had it not set its own.
      */
-    'inheritedValue'?: Null;
+    'inheritedValue'?: any;
     /**
      * The variable\'s name.
      */
