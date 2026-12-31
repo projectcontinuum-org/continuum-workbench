@@ -7,6 +7,7 @@ import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 import SkipNextIcon from '@mui/icons-material/SkipNext';
 import LoopIcon from '@mui/icons-material/Loop';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import TableChartOutlinedIcon from '@mui/icons-material/TableChartOutlined';
 import { IBaseNodeData, NodeStatus, StageStatus } from "@continuum/core";
 import "./BaseNode.css";
 import { Box, CircularProgress, Grid, IconButton, Step, StepLabel, Stepper, Tooltip, Typography } from "@mui/material";
@@ -55,8 +56,10 @@ const getStepIcon = (status: StageStatus) => {
 };
 
 export interface BaseNodeProps extends NodeProps<IBaseNodeData> {
-  /** Present on the editor canvas only; the run viewer renders no settings button. */
+  /** Set by the editor canvas and the run viewer to show a settings button; absent otherwise. */
   onOpenSettings?: () => void;
+  /** Set by the run viewer to show a View-outputs button; absent in the editor, whose outputs button is in NodeRunActions. */
+  onViewOutputs?: () => void;
 }
 
 export default function BaseNode(props: BaseNodeProps) {
@@ -64,7 +67,7 @@ export default function BaseNode(props: BaseNodeProps) {
     const loopMembership = useLoopMembership(props.id);
     const status = displayedNodeStatus(props.data.status);
     const hasRunControls = useNodeRun() !== undefined;
-    const hasHeader = Boolean(loopMembership || props.onOpenSettings || hasRunControls);
+    const hasHeader = Boolean(loopMembership || props.onOpenSettings || props.onViewOutputs || hasRunControls);
     const memberTint = useLoopTint(loopMembership?.nestingDepth ?? 0);
 
     return (
@@ -129,6 +132,23 @@ export default function BaseNode(props: BaseNodeProps) {
             <Box className="node-header-controls" role="toolbar" aria-label="Node controls">
         <NodeRunActions nodeId={props.id} />
         <NodeOfflineIcon nodeId={props.id} />
+        {props.onViewOutputs && (
+          <Tooltip title="View outputs" disableInteractive>
+            <IconButton
+              size="small"
+              className="nodrag nopan node-view-outputs-button"
+              aria-label="View outputs"
+              data-testid={`node-outputs-button-${props.id}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                props.onViewOutputs?.();
+              }}
+              onDoubleClick={(event) => event.stopPropagation()}
+            >
+              <TableChartOutlinedIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
         {props.onOpenSettings && (
           <Tooltip title="Node settings" disableInteractive>
             <IconButton

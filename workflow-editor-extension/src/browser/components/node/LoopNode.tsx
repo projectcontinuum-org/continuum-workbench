@@ -18,6 +18,7 @@ import LoopIcon from '@mui/icons-material/Loop';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import TableChartOutlinedIcon from '@mui/icons-material/TableChartOutlined';
 import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
 import { isNodeWorking, NodeStatusBadge } from './NodeStatusPresentation';
 import { displayedNodeStatus, nodeStatusClass, nodeStatusPresentation } from '../../../common/ExecutionStatusPresentation';
@@ -51,6 +52,8 @@ interface LoopNodeProps extends NodeProps {
     onResizeLoop?: (nodeId: string, width: number, height: number) => void;
     onResizeCommit?: () => void;
     onOpenSettings?: () => void;
+    /** Set by the run viewer to show a View-outputs button; absent in the editor, whose outputs button is in NodeRunActions. */
+    onViewOutputs?: () => void;
     memberCount?: number;
     nestingDepth?: number;
 }
@@ -63,6 +66,7 @@ function LoopNode({
     onResizeLoop,
     onResizeCommit,
     onOpenSettings,
+    onViewOutputs,
     memberCount = 0,
     nestingDepth = 0,
 }: LoopNodeProps) {
@@ -199,6 +203,23 @@ function LoopNode({
                     )}
                 </Box>
                 <Box className="loop-node-actions">
+                    {onViewOutputs && (
+                        <Tooltip title="View outputs" disableInteractive>
+                            <IconButton
+                                size="small"
+                                className="nodrag nopan node-view-outputs-button"
+                                aria-label="View outputs"
+                                data-testid={`node-outputs-button-${id}`}
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    onViewOutputs();
+                                }}
+                                onDoubleClick={(event) => event.stopPropagation()}
+                            >
+                                <TableChartOutlinedIcon fontSize="small" />
+                            </IconButton>
+                        </Tooltip>
+                    )}
                     <NodeRunActions nodeId={id} isLoop />
                     <NodeOfflineIcon nodeId={id} />
                     {isWorking && (
