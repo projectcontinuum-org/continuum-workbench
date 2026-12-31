@@ -6,6 +6,15 @@ Changes since `release/0.0.14` (the last documented release). This bundles the w
 
 ## Highlights
 
+### Run viewer: inspect a node's settings and outputs with explicit buttons
+
+The run viewer (Workflow Viewer widget) now shows a Settings gear and a View-outputs button on every node, like the editor.
+
+- **Settings** opens the node's configuration dialog read-only: the Properties tab (and, for non-loop nodes, the Retry Policy tab) show exactly what the node was configured with for that run, with all fields read-only and the Save button disabled. A loop's settings open with its condition and iteration limit shown, and no live condition-validation request is sent to the server.
+- **View outputs** opens the same Node Outputs dialog that double-click already opens, showing the node's data ports and flow variables. The button appears only when the node has an entry in the run's output map; a node without outputs shows no button.
+- **Double-click** a node that has outputs still opens the Node Outputs dialog (existing behaviour unchanged).
+- The viewer shows no Play, Reset or offline/availability icon: those are editor-only affordances and the viewer does not wrap its canvas in the run or availability context.
+
 ### The workbench is an installable web app and loads faster on repeat visits
 
 The full IDE (`continuum-workbench/`) now ships a web app manifest, icons and a service worker, so browsers offer to install it as an app and keep its static build files (the application bundle, chunks, fonts, workers) in the browser cache.
@@ -242,6 +251,7 @@ Nothing visible changes: none of this was bound, imported or called.
 | (this branch) | CONTNM-191 | The run viewer no longer sets `TERMINATED` itself after Terminate: the status comes from the live update, with a read-back of the run record (`src/common/AwaitFinalStatus.ts`) as fallback for a run that publishes nothing |
 | (this branch) | — | Display loop iteration counts from structured runtime fields, not progress-message wording; api-server client regenerated |
 | (this branch) | CONTNM-203 | api-server client regenerated from the updated OpenAPI spec (type-only changes) |
+| (this branch) | CONTNM-219 | Run viewer: per-node Settings (read-only) and View outputs buttons |
 
 ### Loop nodes in the workflow editor and viewer
 

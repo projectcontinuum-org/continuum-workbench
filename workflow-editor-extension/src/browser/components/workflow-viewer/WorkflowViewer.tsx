@@ -7,6 +7,7 @@ import ReactFlow, { Controls, Node, NodeProps, Panel } from "reactflow";
 import BaseNode from '../node/BaseNode';
 import LoopNode from '../node/LoopNode';
 import BaseEdge from '../node/BaseEdge';
+import NodeDialog, { NodeDialogProps } from '../node-dialog/NodeDialog';
 import { IBaseNodeData, IJobUpdate, INodeToOutputsMap, IWorkflow } from '@continuum/core';
 import LockClockIcon from '@mui/icons-material/LockClock';
 import PowerSettingsNewIcon from '@mui/icons-material/PowerSettingsNew';
@@ -24,6 +25,7 @@ import {
 import { LOOP_COLLAPSED_HEIGHT, loopCollapsedWidth } from '../../../common/LoopPresentation';
 import { loopDisplaySize } from '../../../common/LoopCanvasOperations';
 import { isTerminalStatus } from '../../../common/AwaitFinalStatus';
+import { buildReadOnlyNodeDialogProps, nodeHasViewableOutputs } from '../../../common/ViewerNodeActions';
 
 const edgeTypes = {
     BaseEdge
@@ -47,6 +49,7 @@ export interface WorkflowViewerProps {
 export default function WorkflowViewer({ workflowId, workflowSnapshot, executionStatus, nodeToOutputsMap, historyEventCount, historyEventLimit, onCancelRequest, onTerminateRequest }: WorkflowViewerProps) {
     const ref = useRef<HTMLDivElement | null>(null);
     const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
+    const [nodeDialogProps, setNodeDialogProps] = React.useState<NodeDialogProps | null>(null);
     const graph = React.useMemo((): GraphLike => ({
         nodes: workflowSnapshot.nodes,
         edges: workflowSnapshot.edges,
@@ -63,16 +66,35 @@ export default function WorkflowViewer({ workflowId, workflowSnapshot, execution
         nodes: workflowSnapshot.nodes,
         edges: workflowSnapshot.edges,
     }), [workflowSnapshot.nodes, workflowSnapshot.edges]);
+
+    const openNodeSettings = React.useCallback((nodeId: string) => {
+        const node = workflowSnapshot.nodes.find((n) => n.id === nodeId);
+        if (!node) return;
+        const readOnlyProps = buildReadOnlyNodeDialogProps(node.data as IBaseNodeData, nodeId);
+        setNodeDialogProps({
+            ...readOnlyProps,
+            onClose: () => setNodeDialogProps(null),
+        } as NodeDialogProps);
+    }, [workflowSnapshot.nodes]);
+
     const nodeTypes = React.useMemo(() => ({
-        BaseNode,
+        BaseNode: (props: NodeProps) => (
+            <BaseNode
+                {...props}
+                onOpenSettings={() => openNodeSettings(props.id)}
+                onViewOutputs={nodeHasViewableOutputs(props.id, nodeToOutputsMap) ? () => setSelectedNodeId(props.id) : undefined}
+            />
+        ),
         Loop: (props: NodeProps) => (
             <LoopNode
                 {...props}
                 memberCount={descendants(props.id, graph).size}
                 nestingDepth={enclosingLoops(props.id, graph).length}
+                onOpenSettings={() => openNodeSettings(props.id)}
+                onViewOutputs={nodeHasViewableOutputs(props.id, nodeToOutputsMap) ? () => setSelectedNodeId(props.id) : undefined}
             />
         ),
-    }), [graph]);
+    }), [graph, nodeToOutputsMap, openNodeSettings, setSelectedNodeId]);
     const displayNodes = React.useMemo(
         () => workflowSnapshot.nodes.map((node) => {
             if (node.type !== 'Loop') {
@@ -156,6 +178,7 @@ export default function WorkflowViewer({ workflowId, workflowSnapshot, execution
                 nodeId={selectedNodeId}
                 workflowSnapshot={workflowSnapshot}
                 nodeToOutputsMap={nodeToOutputsMap}/>}
+            {nodeDialogProps && <NodeDialog {...nodeDialogProps} />}
         </Box>
     );
 
